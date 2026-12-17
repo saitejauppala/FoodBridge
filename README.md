@@ -4,13 +4,6 @@ FoodBridge models direct pickup between approved organizations. A donor publishe
 
 **Status** — Backend implementation and test sources are in place. Gate A is open. The Windows Maven Wrapper could not download Maven Central artifacts in this workspace. The Spring application, HTTP tests and live OpenAPI comparison remain unverified. React and browser work are deferred until the backend passes. See [observed results](docs/evidence/backend-partial.txt).
 
-## Files
-
-- [Master build prompt](docs/FoodBridge-Master-Prompt.md) and [OpenAPI contract](docs/FoodBridge-OpenAPI.yaml)
-- [Backend](backend/src/main/java/org/foodbridge), [Flyway migrations](backend/src/main/resources/db/migration) and [tests](backend/src/test/java/org/foodbridge)
-- [Design and data boundaries](docs/architecture.md)
-- [Postman collection](docs/FoodBridge.postman_collection.json) and [local environment](docs/FoodBridge.postman_environment.json)
-
 ## Prerequisites
 
 Use JDK 21, the included Apache Maven Wrapper, and access to Maven Central or a populated Maven cache. The POM pins [Spring Boot 3.5.16](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/) and [springdoc 2.8.17](https://central.sonatype.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui/2.8.17). This is a local demonstration with synthetic data. The Spring Boot 3.5 community release line has ended.
