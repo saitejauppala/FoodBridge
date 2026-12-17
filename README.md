@@ -65,13 +65,6 @@ sh mvnw -Dspring-boot.run.profiles=local,demo spring-boot:run
 
 On startup, Flyway applies pending versioned migrations and Hibernate validates mapped entities. Add future migrations in dependency order. Leave applied scripts unchanged. Inspect the local [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) or the [machine-readable document](http://127.0.0.1:8080/v3/api-docs). The API begins at `http://127.0.0.1:8080/api`. Send a Bearer token in the header. Tokens expire after 30 minutes. Sign in again to obtain another.
 
-| Synthetic account | Credentials in the local file | Starting state |
-|---|---|---|
-| `REVIEWER_EMAIL` | `REVIEWER_PASSWORD` | Reviewer |
-| donor@example.test | `DEMO_PASSWORD` | Market Kitchen, approved |
-| north@example.test | `DEMO_PASSWORD` | North Community Table, approved |
-| west@example.test | `DEMO_PASSWORD` | West Street Pantry, approved |
-| pending@example.test | `DEMO_PASSWORD` | Awaiting review |
 
 The seed creates two sample offers with relative deadlines on first load. Normal registrations always start pending. A reviewer must perform an independent check before deciding. All credentials, organizations and food data used for demonstrations should be synthetic.
 
