@@ -1,0 +1,2204 @@
+openapi: 3.0.3
+info:
+  title: FoodBridge API
+  version: 1.0.0
+  description: Direct pickup between approved organizations. Use UTC instants, separate units and server-side
+    access checks. The FoodBridge master prompt defines state transitions, invariants, metrics and tests.
+servers:
+- url: /api
+tags:
+- name: Access
+- name: Review
+- name: Listings
+- name: Reservations
+- name: Handover
+- name: Inbox
+- name: Reports
+security:
+- bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      operationId: register
+      tags:
+      - Access
+      summary: Register
+      description: No authentication. Create a new organization and its account. Organization starts PENDING.
+        Duplicate email returns 409.
+      x-access: Public
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+      - Access
+      summary: Login
+      description: No authentication. Issue a 30-minute token even for pending or rejected applicants. Invalid
+        credentials or disabled account returns a generic 401.
+      x-access: Public
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+  /me:
+    get:
+      operationId: getMe
+      tags:
+      - Access
+      summary: Get Me
+      description: Any authenticated active account. Read current role, organization and decision. Include
+        rejection reason only for the applicant.
+      x-access: Signed in
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /review/organizations:
+    get:
+      operationId: listApplications
+      tags:
+      - Review
+      summary: List Applications
+      description: Provisioned reviewer. List pending applications oldest first. Include contact details for
+        independent review.
+      x-access: Reviewer
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: page
+        description: Zero-based page.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Count'
+          default: 0
+      - in: query
+        name: size
+        description: Page size.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/PageSize'
+          default: 10
+  /review/organizations/{id}/decision:
+    post:
+      operationId: decideApplication
+      tags:
+      - Review
+      summary: Decide Application
+      description: Provisioned reviewer. Approve or reject once. Require a reason for rejection. Record reviewer
+        and time. A second decision returns 409.
+      x-access: Reviewer
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+  /listings:
+    post:
+      operationId: createDraft
+      tags:
+      - Listings
+      summary: Create Draft
+      description: Approved donor. Save a complete draft. Never auto-publish.
+      x-access: Donor
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingInput'
+    get:
+      operationId: discoverListings
+      tags:
+      - Listings
+      summary: Discover Listings
+      description: Approved recipient. Show only live stock by earliest deadline, then ID. Apply declared allergen
+        exclusions conservatively.
+      x-access: Recipient
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: q
+        description: Literal food name substring, case insensitive.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Name'
+      - in: query
+        name: area
+        description: Normalized exact area.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Area'
+      - in: query
+        name: category
+        description: Exact category.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Category'
+      - in: query
+        name: unit
+        description: Exact quantity unit.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Unit'
+      - in: query
+        name: minQty
+        description: Minimum remaining quantity. Requires unit.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Qty'
+      - in: query
+        name: excludeAllergens
+        description: Repeat this key. Exclude any match, UNKNOWN and OTHER. Only specific allergens allowed.
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - MILK
+            - EGG
+            - FISH
+            - SHELLFISH
+            - TREE_NUT
+            - PEANUT
+            - WHEAT
+            - SOY
+            - SESAME
+          minItems: 1
+          uniqueItems: true
+        style: form
+        explode: true
+      - in: query
+        name: deadlineBefore
+        description: Exclusive upper bound on pickup deadline.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Time'
+      - in: query
+        name: page
+        description: Zero-based page.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Count'
+          default: 0
+      - in: query
+        name: size
+        description: Page size.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/PageSize'
+          default: 10
+  /listings/{id}:
+    patch:
+      operationId: editListing
+      tags:
+      - Listings
+      summary: Edit Listing
+      description: Approved owning donor. Merge supplied fields only. Validate the result. Freeze after the
+        first reservation, even if later cancelled.
+      x-access: Owner
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListingPatch'
+    get:
+      operationId: getListing
+      tags:
+      - Listings
+      summary: Get Listing
+      description: Approved owning donor or approved recipient with live access. Owner gets OwnListing. Recipient
+        gets only a discoverable Offer. Booked parties use their reservation for history.
+      x-access: Owner or recipient
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /listings/{id}/publish:
+    post:
+      operationId: publishListing
+      tags:
+      - Listings
+      summary: Publish Listing
+      description: Approved owning donor. Revalidate a draft, set publication time and initialize the remaining
+        quantity once.
+      x-access: Owner
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /listings/{id}/close:
+    post:
+      operationId: closeListing
+      tags:
+      - Listings
+      summary: Close Listing
+      description: Approved owning donor. Close a draft or withdraw unallocated stock. Preserve existing bookings
+        and deadlines.
+      x-access: Owner
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnListing'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+  /me/listings:
+    get:
+      operationId: listMyListings
+      tags:
+      - Listings
+      summary: List My Listings
+      description: Approved donor. List own drafts, active lots and history, newest update first.
+      x-access: Donor
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnListingPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: state
+        description: Effective listing state.
+        required: false
+        schema:
+          $ref: '#/components/schemas/ListingState'
+      - in: query
+        name: q
+        description: Literal food name substring, case insensitive.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Name'
+      - in: query
+        name: category
+        description: Exact category.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Category'
+      - in: query
+        name: page
+        description: Zero-based page.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Count'
+          default: 0
+      - in: query
+        name: size
+        description: Page size.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/PageSize'
+          default: 10
+  /listings/{id}/reservations:
+    post:
+      operationId: reserve
+      tags:
+      - Reservations
+      summary: Reserve
+      description: Approved recipient. Reserve part or all of the live balance and propose pickup. The same
+        key and body replay the creation result. Stock and terms conflicts return 409.
+      x-access: Recipient
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: One fresh UUID per booking intent. Reuse it only for a retry of the identical request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reserve'
+  /reservations:
+    get:
+      operationId: listReservations
+      tags:
+      - Reservations
+      summary: List Reservations
+      description: Approved donor or recipient on this booking. List only the caller's bookings, most recent
+        change first. Apply organization scope before filtering and counting.
+      x-access: Party
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: status
+        description: Current booking state. On reports, limits booking events and omits inventory-only metrics.
+        required: false
+        schema:
+          $ref: '#/components/schemas/BookingState'
+      - in: query
+        name: listingId
+        description: Limit to this listing within the caller's own bookings.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Id'
+      - in: query
+        name: page
+        description: Zero-based page.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Count'
+          default: 0
+      - in: query
+        name: size
+        description: Page size.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/PageSize'
+          default: 10
+  /reservations/{id}:
+    get:
+      operationId: getReservation
+      tags:
+      - Reservations
+      summary: Get Reservation
+      description: Approved donor or recipient on this booking. Return current proposal, permitted actions,
+        pickup and visible evidence. Never expose another recipient's data.
+      x-access: Party
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /reservations/{id}/pickup-slot:
+    patch:
+      operationId: updateSlot
+      tags:
+      - Reservations
+      summary: Update Slot
+      description: Approved donor or recipient on this booking. The opposite party may counter with a new time
+        or accept the current proposal. Acceptance creates exactly one pickup.
+      x-access: Party
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotAction'
+  /reservations/{id}/cancel:
+    post:
+      operationId: cancelReservation
+      tags:
+      - Reservations
+      summary: Cancel Reservation
+      description: Approved donor or recipient on this booking. Cancel before collection and deadline. Release
+        or withdraw the amount exactly once and invalidate any code.
+      x-access: Party
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+  /pickups/{id}/code:
+    post:
+      operationId: issueCode
+      tags:
+      - Handover
+      summary: Issue Code
+      description: Approved recipient on this booking. Generate or replace a short-lived pickup code. Return
+        plaintext only here. Send Cache-Control no-store.
+      x-access: Booked recipient
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReceipt'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /pickups/{id}/confirm-collection:
+    post:
+      operationId: confirmCollection
+      tags:
+      - Handover
+      summary: Confirm Collection
+      description: Approved donor on this booking. Validate and consume the code, record donor quantity and
+        time, then enter COLLECTED. Invalid or expired code returns 422.
+      x-access: Booked donor
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Collection'
+  /pickups/{id}/verify:
+    post:
+      operationId: verifyReceipt
+      tags:
+      - Handover
+      summary: Verify Receipt
+      description: Approved recipient on this booking. Record an independent quantity. Equal entries verify.
+        Unequal entries persist a dispute and return 200.
+      x-access: Booked recipient
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Receipt'
+  /pickups/{id}/corrections:
+    post:
+      operationId: proposeCorrection
+      tags:
+      - Handover
+      summary: Propose Correction
+      description: Approved donor or recipient on this booking. In a dispute, propose an amount with a reason.
+        Derive the next revision on the server and retain older versions.
+      x-access: Party
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionInput'
+  /pickups/{id}/corrections/{revision}/accept:
+    post:
+      operationId: acceptCorrection
+      tags:
+      - Handover
+      summary: Accept Correction
+      description: Approved donor or recipient on this booking. Only the opposite party can accept the latest
+        revision. Record both approvals and the agreed quantity once.
+      x-access: Party
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: revision
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags:
+      - Inbox
+      summary: List Notifications
+      description: Approved donor or recipient. Return only the caller's notices, newest first, plus the total
+        unread count.
+      x-access: Member
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: unreadOnly
+        description: Show only unread entries.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Boolean'
+          default: false
+      - in: query
+        name: page
+        description: Zero-based page.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/Count'
+          default: 0
+      - in: query
+        name: size
+        description: Page size.
+        required: false
+        schema:
+          allOf:
+          - $ref: '#/components/schemas/PageSize'
+          default: 10
+  /notifications/{id}/read:
+    patch:
+      operationId: readNotification
+      tags:
+      - Inbox
+      summary: Read Notification
+      description: Approved donor or recipient. Set read time once. Replays return the same notice without
+        changing the time.
+      x-access: Member
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+  /reports/impact:
+    get:
+      operationId: getImpact
+      tags:
+      - Reports
+      summary: Get Impact
+      description: Approved donor or recipient. Return event totals by unit plus open dispute and pickup counts
+        for the caller's organization.
+      x-access: Member
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Impact'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: from
+        description: Inclusive start instant.
+        required: true
+        schema:
+          $ref: '#/components/schemas/Time'
+      - in: query
+        name: to
+        description: Exclusive end instant. Range must be positive and at most 366 days.
+        required: true
+        schema:
+          $ref: '#/components/schemas/Time'
+      - in: query
+        name: category
+        description: Exact category.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Category'
+      - in: query
+        name: status
+        description: Current booking state. On reports, limits booking events and omits inventory-only metrics.
+        required: false
+        schema:
+          $ref: '#/components/schemas/BookingState'
+  /reports/impact.csv:
+    get:
+      operationId: exportImpact
+      tags:
+      - Reports
+      summary: Export Impact
+      description: Approved donor or recipient. Download the same filtered rows as the report, with a header
+        even when empty.
+      x-access: Member
+      responses:
+        '200':
+          description: Success.
+          content:
+            text/csv:
+              schema:
+                type: string
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="foodbridge-impact.csv"
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - in: query
+        name: from
+        description: Inclusive start instant.
+        required: true
+        schema:
+          $ref: '#/components/schemas/Time'
+      - in: query
+        name: to
+        description: Exclusive end instant. Range must be positive and at most 366 days.
+        required: true
+        schema:
+          $ref: '#/components/schemas/Time'
+      - in: query
+        name: category
+        description: Exact category.
+        required: false
+        schema:
+          $ref: '#/components/schemas/Category'
+      - in: query
+        name: status
+        description: Current booking state. On reports, limits booking events and omits inventory-only metrics.
+        required: false
+        schema:
+          $ref: '#/components/schemas/BookingState'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Time:
+      type: string
+      format: date-time
+      description: RFC 3339 with explicit offset. Return UTC.
+    ClearableTime:
+      type: string
+      format: date-time
+      nullable: true
+      description: Pass null to clear this field.
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    Code:
+      type: string
+      pattern: ^[0-9]{6}$
+      example: '012345'
+    Allergens:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/Allergen'
+      description: UNKNOWN and NONE_DECLARED must each appear alone. Other values are donor declarations only.
+    Actions:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: '#/components/schemas/Action'
+      description: Authorized business actions on this booking in its current state. Check again on the server.
+    ListingDetail:
+      oneOf:
+      - $ref: '#/components/schemas/Offer'
+      - $ref: '#/components/schemas/OwnListing'
+    SlotAction:
+      oneOf:
+      - $ref: '#/components/schemas/Propose'
+      - $ref: '#/components/schemas/Accept'
+    Boolean:
+      type: boolean
+    OrgType:
+      type: string
+      enum:
+      - DONOR
+      - RECIPIENT
+    Role:
+      type: string
+      enum:
+      - DONOR
+      - RECIPIENT
+      - REVIEWER
+    ReviewState:
+      type: string
+      enum:
+      - PENDING
+      - APPROVED
+      - REJECTED
+    Verdict:
+      type: string
+      enum:
+      - APPROVED
+      - REJECTED
+    Unit:
+      type: string
+      enum:
+      - KG
+      - PIECE
+    Category:
+      type: string
+      enum:
+      - PREPARED
+      - PRODUCE
+      - BAKERY
+      - PACKAGED
+      - OTHER
+    Allergen:
+      type: string
+      enum:
+      - UNKNOWN
+      - NONE_DECLARED
+      - MILK
+      - EGG
+      - FISH
+      - SHELLFISH
+      - TREE_NUT
+      - PEANUT
+      - WHEAT
+      - SOY
+      - SESAME
+      - OTHER
+    ListingState:
+      type: string
+      enum:
+      - DRAFT
+      - AVAILABLE
+      - ALLOCATED
+      - CLOSED
+      - EXPIRED
+    BookingState:
+      type: string
+      enum:
+      - RESERVED
+      - PICKUP_CONFIRMED
+      - COLLECTED
+      - DISPUTED
+      - VERIFIED
+      - CANCELLED
+      - EXPIRED
+    ProposeOnly:
+      type: string
+      enum:
+      - PROPOSE
+    AcceptOnly:
+      type: string
+      enum:
+      - ACCEPT
+    Action:
+      type: string
+      enum:
+      - PROPOSE
+      - ACCEPT
+      - CANCEL
+      - ISSUE_CODE
+      - COLLECT
+      - VERIFY
+      - CORRECT
+      - ACCEPT_CORRECTION
+    NoticeKind:
+      type: string
+      enum:
+      - URGENT
+      - REQUESTED
+      - COUNTERED
+      - CONFIRMED
+      - CANCELLED
+      - EXPIRED
+      - COLLECTED
+      - DISPUTED
+      - CORRECTION
+      - VERIFIED
+    Resource:
+      type: string
+      enum:
+      - LISTING
+      - RESERVATION
+    Id:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+    Count:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    VersionNo:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740991
+    PageSize:
+      type: integer
+      minimum: 1
+      maximum: 50
+    HttpStatus:
+      type: integer
+      minimum: 400
+      maximum: 599
+    Qty:
+      type: number
+      minimum: 0.001
+      maximum: 999999999.999
+      multipleOf: 0.001
+    Balance:
+      type: number
+      minimum: 0
+      maximum: 999999999.999
+      multipleOf: 0.001
+    Minutes:
+      type: number
+      minimum: 0
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    Area:
+      type: string
+      minLength: 1
+      maxLength: 80
+    Contact:
+      type: string
+      minLength: 3
+      maxLength: 120
+    Address:
+      type: string
+      minLength: 5
+      maxLength: 300
+    Note:
+      type: string
+      minLength: 1
+      maxLength: 500
+    Label:
+      type: string
+      minLength: 1
+      maxLength: 120
+    Password:
+      type: string
+      minLength: 12
+      maxLength: 72
+      writeOnly: true
+      description: At most 72 UTF-8 bytes. Never trim or truncate.
+    Token:
+      type: string
+      minLength: 1
+      maxLength: 4096
+    Total:
+      type: number
+      minimum: 0
+      multipleOf: 0.001
+    Registration:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+        organizationName:
+          $ref: '#/components/schemas/Name'
+        type:
+          $ref: '#/components/schemas/OrgType'
+        contact:
+          $ref: '#/components/schemas/Contact'
+        area:
+          $ref: '#/components/schemas/Area'
+      required:
+      - name
+      - email
+      - password
+      - organizationName
+      - type
+      - contact
+      - area
+    Credentials:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/Password'
+      required:
+      - email
+      - password
+    Organization:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/Name'
+        type:
+          $ref: '#/components/schemas/OrgType'
+        area:
+          $ref: '#/components/schemas/Area'
+        decision:
+          $ref: '#/components/schemas/ReviewState'
+        reason:
+          $ref: '#/components/schemas/Note'
+      required:
+      - id
+      - name
+      - type
+      - area
+      - decision
+    Account:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/Name'
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/Role'
+        organization:
+          $ref: '#/components/schemas/Organization'
+      required:
+      - id
+      - name
+      - email
+      - role
+      description: Only reviewers lack an organization.
+    Session:
+      type: object
+      additionalProperties: false
+      properties:
+        accessToken:
+          $ref: '#/components/schemas/Token'
+        expiresAt:
+          $ref: '#/components/schemas/Time'
+        account:
+          $ref: '#/components/schemas/Account'
+      required:
+      - accessToken
+      - expiresAt
+      - account
+    Application:
+      type: object
+      additionalProperties: false
+      properties:
+        organization:
+          $ref: '#/components/schemas/Organization'
+        applicant:
+          $ref: '#/components/schemas/Name'
+        email:
+          $ref: '#/components/schemas/Email'
+        contact:
+          $ref: '#/components/schemas/Contact'
+        requestedAt:
+          $ref: '#/components/schemas/Time'
+        version:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - organization
+      - applicant
+      - email
+      - contact
+      - requestedAt
+      - version
+    Decision:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        decision:
+          $ref: '#/components/schemas/Verdict'
+        reason:
+          $ref: '#/components/schemas/Note'
+      required:
+      - version
+      - decision
+      description: Rejecting an application requires a reason.
+    Version:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - version
+    Reason:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        reason:
+          $ref: '#/components/schemas/Note'
+      required:
+      - version
+      - reason
+    ListingInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          $ref: '#/components/schemas/Category'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        preparedAt:
+          $ref: '#/components/schemas/Time'
+        bestBefore:
+          $ref: '#/components/schemas/Time'
+        deadline:
+          $ref: '#/components/schemas/Time'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        address:
+          $ref: '#/components/schemas/Address'
+      required:
+      - name
+      - category
+      - quantity
+      - unit
+      - preparedAt
+      - deadline
+      - storage
+      - allergens
+      - area
+      - address
+    ListingPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          $ref: '#/components/schemas/Category'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        preparedAt:
+          $ref: '#/components/schemas/Time'
+        bestBefore:
+          $ref: '#/components/schemas/ClearableTime'
+        deadline:
+          $ref: '#/components/schemas/Time'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        address:
+          $ref: '#/components/schemas/Address'
+      required:
+      - version
+      minProperties: 2
+    Offer:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        donorName:
+          $ref: '#/components/schemas/Name'
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          $ref: '#/components/schemas/Category'
+        remaining:
+          $ref: '#/components/schemas/Balance'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        preparedAt:
+          $ref: '#/components/schemas/Time'
+        bestBefore:
+          $ref: '#/components/schemas/Time'
+        deadline:
+          $ref: '#/components/schemas/Time'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        termsVersion:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - id
+      - donorName
+      - name
+      - category
+      - remaining
+      - unit
+      - preparedAt
+      - deadline
+      - storage
+      - allergens
+      - area
+      - termsVersion
+    OwnListing:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          $ref: '#/components/schemas/Category'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        preparedAt:
+          $ref: '#/components/schemas/Time'
+        bestBefore:
+          $ref: '#/components/schemas/Time'
+        deadline:
+          $ref: '#/components/schemas/Time'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        address:
+          $ref: '#/components/schemas/Address'
+        remaining:
+          $ref: '#/components/schemas/Balance'
+        state:
+          $ref: '#/components/schemas/ListingState'
+        publishedAt:
+          $ref: '#/components/schemas/Time'
+        updatedAt:
+          $ref: '#/components/schemas/Time'
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        termsVersion:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - id
+      - name
+      - category
+      - quantity
+      - unit
+      - preparedAt
+      - deadline
+      - storage
+      - allergens
+      - area
+      - address
+      - remaining
+      - state
+      - updatedAt
+      - version
+      - termsVersion
+    Reserve:
+      type: object
+      additionalProperties: false
+      properties:
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        proposedAt:
+          $ref: '#/components/schemas/Time'
+        termsVersion:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - quantity
+      - proposedAt
+      - termsVersion
+    Propose:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        action:
+          $ref: '#/components/schemas/ProposeOnly'
+        proposedAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - version
+      - action
+      - proposedAt
+    Accept:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        action:
+          $ref: '#/components/schemas/AcceptOnly'
+      required:
+      - version
+      - action
+    BookedFood:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          $ref: '#/components/schemas/Category'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        preparedAt:
+          $ref: '#/components/schemas/Time'
+        bestBefore:
+          $ref: '#/components/schemas/Time'
+        deadline:
+          $ref: '#/components/schemas/Time'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+      required:
+      - id
+      - name
+      - category
+      - unit
+      - preparedAt
+      - deadline
+      - storage
+      - allergens
+      - area
+    Booking:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        listing:
+          $ref: '#/components/schemas/BookedFood'
+        donorName:
+          $ref: '#/components/schemas/Name'
+        recipientName:
+          $ref: '#/components/schemas/Name'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        status:
+          $ref: '#/components/schemas/BookingState'
+        proposedAt:
+          $ref: '#/components/schemas/Time'
+        proposedBy:
+          $ref: '#/components/schemas/OrgType'
+        pickup:
+          $ref: '#/components/schemas/Pickup'
+        address:
+          $ref: '#/components/schemas/Address'
+        contact:
+          $ref: '#/components/schemas/Contact'
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+        cancellationReason:
+          $ref: '#/components/schemas/Note'
+        actions:
+          $ref: '#/components/schemas/Actions'
+        createdAt:
+          $ref: '#/components/schemas/Time'
+        updatedAt:
+          $ref: '#/components/schemas/Time'
+        version:
+          $ref: '#/components/schemas/VersionNo'
+      required:
+      - id
+      - listing
+      - donorName
+      - recipientName
+      - quantity
+      - status
+      - proposedAt
+      - proposedBy
+      - actions
+      - createdAt
+      - updatedAt
+      - version
+      description: Before recipient submission omit donor evidence for the recipient. Address and counterpart
+        contact available on confirmed, active bookings only.
+    Pickup:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        scheduledAt:
+          $ref: '#/components/schemas/Time'
+        collectedAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - id
+      - scheduledAt
+    CodeReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/Code'
+        expiresAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - code
+      - expiresAt
+    Collection:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        code:
+          $ref: '#/components/schemas/Code'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        note:
+          $ref: '#/components/schemas/Note'
+      required:
+      - version
+      - code
+      - quantity
+      description: A quantity below the reserved amount requires a note. Never exceed the booked quantity.
+    Receipt:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        note:
+          $ref: '#/components/schemas/Note'
+      required:
+      - version
+      - quantity
+      description: A quantity below the reserved amount requires a note. Never exceed the booked quantity.
+    CorrectionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/VersionNo'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        reason:
+          $ref: '#/components/schemas/Note'
+      required:
+      - version
+      - quantity
+      - reason
+    Correction:
+      type: object
+      additionalProperties: false
+      properties:
+        revision:
+          $ref: '#/components/schemas/Id'
+        proposedBy:
+          $ref: '#/components/schemas/OrgType'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        reason:
+          $ref: '#/components/schemas/Note'
+        createdAt:
+          $ref: '#/components/schemas/Time'
+        acceptedAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - revision
+      - proposedBy
+      - quantity
+      - reason
+      - createdAt
+    Evidence:
+      type: object
+      additionalProperties: false
+      properties:
+        donorQty:
+          $ref: '#/components/schemas/Qty'
+        donorNote:
+          $ref: '#/components/schemas/Note'
+        recipientQty:
+          $ref: '#/components/schemas/Qty'
+        recipientNote:
+          $ref: '#/components/schemas/Note'
+        latestCorrection:
+          $ref: '#/components/schemas/Correction'
+        verifiedQty:
+          $ref: '#/components/schemas/Qty'
+        verifiedAt:
+          $ref: '#/components/schemas/Time'
+      minProperties: 1
+    Notice:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        kind:
+          $ref: '#/components/schemas/NoticeKind'
+        resource:
+          $ref: '#/components/schemas/Resource'
+        resourceId:
+          $ref: '#/components/schemas/Id'
+        message:
+          $ref: '#/components/schemas/Note'
+        createdAt:
+          $ref: '#/components/schemas/Time'
+        readAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - id
+      - kind
+      - resource
+      - resourceId
+      - message
+      - createdAt
+    Inbox:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+        page:
+          $ref: '#/components/schemas/Count'
+        size:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          $ref: '#/components/schemas/Count'
+        unreadCount:
+          $ref: '#/components/schemas/Count'
+      required:
+      - items
+      - page
+      - size
+      - total
+      - unreadCount
+    Impact:
+      type: object
+      additionalProperties: false
+      properties:
+        from:
+          $ref: '#/components/schemas/Time'
+        to:
+          $ref: '#/components/schemas/Time'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImpactRow'
+      required:
+      - from
+      - to
+      - rows
+    ImpactRow:
+      type: object
+      additionalProperties: false
+      properties:
+        unit:
+          $ref: '#/components/schemas/Unit'
+        listedQty:
+          $ref: '#/components/schemas/Total'
+        reservedQty:
+          $ref: '#/components/schemas/Total'
+        collectedQty:
+          $ref: '#/components/schemas/Total'
+        verifiedQty:
+          $ref: '#/components/schemas/Total'
+        expiredQty:
+          $ref: '#/components/schemas/Total'
+        shortfallQty:
+          $ref: '#/components/schemas/Total'
+        disputedQty:
+          $ref: '#/components/schemas/Total'
+        disputedPickups:
+          $ref: '#/components/schemas/Count'
+        completedPickups:
+          $ref: '#/components/schemas/Count'
+        avgMinutesToCollection:
+          $ref: '#/components/schemas/Minutes'
+      required:
+      - unit
+      - reservedQty
+      - collectedQty
+      - verifiedQty
+      - shortfallQty
+      - disputedQty
+      - disputedPickups
+      - completedPickups
+      description: Inventory measures apply to donors without a status filter. Omit the average when there
+        are no completed pickups.
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/HttpStatus'
+        code:
+          $ref: '#/components/schemas/Label'
+        message:
+          $ref: '#/components/schemas/Note'
+        traceId:
+          $ref: '#/components/schemas/Label'
+        fieldErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+      required:
+      - status
+      - code
+      - message
+      - traceId
+      - fieldErrors
+    FieldError:
+      type: object
+      additionalProperties: false
+      properties:
+        field:
+          $ref: '#/components/schemas/Label'
+        message:
+          $ref: '#/components/schemas/Note'
+      required:
+      - field
+      - message
+    ApplicationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        page:
+          $ref: '#/components/schemas/Count'
+        size:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          $ref: '#/components/schemas/Count'
+      required:
+      - items
+      - page
+      - size
+      - total
+    OwnListingPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnListing'
+        page:
+          $ref: '#/components/schemas/Count'
+        size:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          $ref: '#/components/schemas/Count'
+      required:
+      - items
+      - page
+      - size
+      - total
+    OfferPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Offer'
+        page:
+          $ref: '#/components/schemas/Count'
+        size:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          $ref: '#/components/schemas/Count'
+      required:
+      - items
+      - page
+      - size
+      - total
+    BookingPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        page:
+          $ref: '#/components/schemas/Count'
+        size:
+          $ref: '#/components/schemas/PageSize'
+        total:
+          $ref: '#/components/schemas/Count'
+      required:
+      - items
+      - page
+      - size
+      - total
+  responses:
+    Error400:
+      description: Malformed request, unknown input, missing parameter or field validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error401:
+      description: Authentication failed or token invalid, expired or disabled.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+    Error403:
+      description: Role or organization approval does not permit the action.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error404:
+      description: Record absent or outside the caller's scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error409:
+      description: Duplicate, stale version, incompatible state, changed terms, reused key or stock conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error422:
+      description: Business value invalid, including invalid time, unit precision, missing conditional reason
+        or unusable pickup code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error429:
+      description: Rate limit reached. Respect Retry-After.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        Retry-After:
+          description: Seconds until retry.
+          schema:
+            type: integer
+            minimum: 1
+    Error500:
+      description: Unexpected failure. Return a trace ID without internal details.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'

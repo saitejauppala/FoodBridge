@@ -1,0 +1,89 @@
+FoodBridge local verification, 2026-12-17
+Partial results only. No Maven, MockMvc, Flyway, Testcontainers or browser pass.
+
+MySQL 8.0.46, new data directory, loopback only. Applied V1, V2 and V3 directly with mysql.
+server_version	session_zone
+8.0.46	+00:00
+TABLE_NAME	ENGINE
+account	InnoDB
+activity	InnoDB
+correction	InnoDB
+food_listing	InnoDB
+notification	InnoDB
+organization	InnoDB
+pickup	InnoDB
+reservation	InnoDB
+reservation_request	InnoDB
+verification	InnoDB
+event_type	old_state	new_state	quantity	unit
+DRAFTED	NULL	DRAFT	10.000	KG
+PUBLISHED	DRAFT	AVAILABLE	10.000	KG
+EDITED	AVAILABLE	AVAILABLE	10.000	KG
+REQUESTED	NULL	RESERVED	7.000	KG
+REQUESTED	NULL	RESERVED	3.000	KG
+CANCELLED	RESERVED	CANCELLED	3.000	KG
+COUNTERED	RESERVED	RESERVED	7.000	KG
+CONFIRMED	RESERVED	PICKUP_CONFIRMED	7.000	KG
+COLLECTED	PICKUP_CONFIRMED	COLLECTED	7.000	KG
+DISPUTED	COLLECTED	DISPUTED	7.000	KG
+EXPIRED	AVAILABLE	EXPIRED	3.000	KG
+CORRECTION	DISPUTED	DISPUTED	6.000	KG
+CORRECTION	DISPUTED	DISPUTED	6.000	KG
+VERIFIED	DISPUTED	VERIFIED	6.000	KG
+
+Offline Java checks, JDK 25.0.5.1 with javac --release 21.
+JUnit Jupiter 5.14.4, JUnit Platform 1.14.4 via the installed Eclipse libraries.
+RulesTest, ActionsTest and CodeTest. Used cached Spring JDBC 7.1.0 for the service classpath.
+Test run finished after 198 ms
+[         4 containers found      ]
+[         0 containers skipped    ]
+[         4 containers started    ]
+[         0 containers aborted    ]
+[         4 containers successful ]
+[         0 containers failed     ]
+[        11 tests found           ]
+[         0 tests skipped         ]
+[        11 tests started         ]
+[         0 tests aborted         ]
+[        11 tests successful      ]
+[         0 tests failed          ]
+
+Direct service harnesses under .local, using a private MySQL schema with synthetic members.
+Real Spring JDBC 7.1.0, Connector/J 8.0.33 and explicit READ_COMMITTED transactions.
+Temporary Reservations.java changed the ObjectMapper import to the available Jackson 3.1.8.
+The project sources still use Jackson 2. These runs do not verify the declared Maven dependency set.
+No HTTP server, Spring Security filter chain or Hibernate was loaded by these harnesses.
+PASS draft, publish, edit, filters, stale terms, urgent retries
+PASS simultaneous 7+7 against 10, replay, scope, cancel once
+PASS slot, role-specific contacts, code rotation, lockout, expiry, consumption and hidden evidence
+unit,listedQty,reservedQty,collectedQty,verifiedQty,expiredQty,shortfallQty,disputedQty,disputedPickups,completedPickups,avgMinutesToCollection
+"KG","10.000","10.000","7.000","6.000","3.000","1.000","0.000","0","1","11.0"
+PASS dispute, deadline, repeated expiry, revision history, reports and scoped inbox
+
+PASS piece precision, equal verification, closed holds, withdrawn cancellation, deadline and job retries
+unit,listedQty,reservedQty,collectedQty,verifiedQty,expiredQty,shortfallQty,disputedQty,disputedPickups,completedPickups,avgMinutesToCollection
+"KG","20.000","9.000","0.000","0.000","5.000","0.000","0.000","0","0",
+"PIECE","10.000","10.000","10.000","10.000","0.000","0.000","0.000","0","1","1.4"
+PASS same-key first-use races across one and two lots, collection vs cancellation (COLLECTED)
+
+Node launcher: node scripts/verify-mysql.mjs
+Windows Maven command: backend\mvnw.cmd -B verify
+Exit 1
+Ready on loopback. Running Maven verify against fresh foodbridge_test.
+icm : Exception calling "DownloadFile" with "2" argument(s): "Unable to connect to the remote server"
+Cannot start maven from wrapper
+Separate MySQL verification instance shut down cleanly.
+
+Static inspection only
+26 mapped method/path pairs with matching operation names and success statuses.
+37 Postman request bodies/URLs prepared, 38 scripts parsed. Requests were not sent.
+Running OpenAPI comparison has not executed.
+
+Isolated MySQL constraint checks
+PASS balance above published quantity rejected by MySQL (3819)
+PASS negative balance rejected by MySQL (3819)
+PASS fractional piece rejected by MySQL (3819)
+PASS second pickup rejected by MySQL (1062)
+PASS duplicate email rejected by MySQL (1062)
+PASS orphan booking rejected by MySQL (1452)
+PASS duplicate correction revision rejected by MySQL (1062)
