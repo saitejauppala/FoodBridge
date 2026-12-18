@@ -126,6 +126,7 @@ async function checkRender() {
     DB_URL:'jdbc:mysql://127.0.0.1:'+port+'/'+database+'?sslMode=REQUIRED',DB_USER:'foodbridge',DB_PASSWORD:pw}
   const home=spawnSync('java',['-XshowSettings:properties','-version'],base).stderr
     .match(/java\.home = (.+)/)?.[1].trim()
+  let persistentSession
   for(const mode of ['--create','--verify']) {
     const app=spawn(home?join(home,'bin','java'):'java',['-Xmx230m','-XX:+UseSerialGC','-Xss512k',
       '-XX:ActiveProcessorCount=2','-jar',join(root,'backend/target/foodbridge-1.0.0-SNAPSHOT.jar'),
@@ -142,11 +143,31 @@ async function checkRender() {
       const result=spawnSync(process.execPath,['scripts/check-demo.mjs',url,mode],{
         cwd:root,env:testEnv,windowsHide:true,stdio:'inherit'})
       if(result.status!==0) throw Error('Demo check failed')
+      if(mode==='--create') {
+        const response=await fetch(url+'/api/auth/login',{method:'POST',headers:{
+          Origin:testEnv.UI_ORIGINS,'Content-Type':'application/json'},
+          body:JSON.stringify({email:testEnv.REVIEWER_EMAIL,password:testEnv.REVIEWER_PASSWORD})})
+        if(response.status!==200) throw Error('Persistent-session login failed')
+        const setCookie=response.headers.get('set-cookie') || ''
+        if(!/HttpOnly/.test(setCookie) || !/Secure/.test(setCookie) ||
+            !/SameSite=Lax/.test(setCookie) || !/Path=\/api\/auth/.test(setCookie))
+          throw Error('Refresh cookie protections are missing')
+        persistentSession={cookie:setCookie.split(';',1)[0],token:(await response.json()).accessToken}
+      } else {
+        if(!persistentSession) throw Error('Persistent-session state is unavailable')
+        const access=await fetch(url+'/api/me',{headers:{Authorization:'Bearer '+persistentSession.token}})
+        if(access.status!==200) throw Error('Access token did not survive backend restart')
+        const response=await fetch(url+'/api/auth/refresh',{method:'POST',
+          headers:{Origin:testEnv.UI_ORIGINS,Cookie:persistentSession.cookie}})
+        if(response.status!==200) throw Error('Refresh session did not survive backend restart')
+        if(!(response.headers.get('set-cookie') || '').includes('HttpOnly'))
+          throw Error('Refresh cookie was not rotated after backend restart')
+      }
       const query=spawnSync(exe('mysql'),['--defaults-file='+config,database,'-N','-B','-e',
         'SELECT COUNT(*) FROM flyway_schema_history WHERE success=1; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND ENGINE="InnoDB"; SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE(); SELECT COUNT(*) FROM organization; SELECT COUNT(*) FROM account; SELECT COUNT(*) FROM food_listing; SELECT COUNT(*) FROM verification WHERE verified_at IS NOT NULL;'],base)
       const counts=query.stdout?.trim().split(/\s+/).map(Number)
       console.log('Migrations, InnoDB tables, FKs, organizations, accounts, lots, verified:',counts)
-      if(query.status!==0 || counts[0]!==4 || counts[1]!==12 || !counts[2] ||
+      if(query.status!==0 || counts[0]!==5 || counts[1]!==13 || !counts[2] ||
         counts.slice(3).join(',')!=='5,6,4,2') throw Error('Unexpected database state')
     } finally {
       if(app.exitCode===null) app.kill()

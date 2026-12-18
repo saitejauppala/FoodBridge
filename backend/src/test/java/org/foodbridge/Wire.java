@@ -39,6 +39,11 @@ final class Wire {
     static JsonNode check(String method, String uri, MockHttpServletResponse res) throws Exception {
         var op = operation(method,uri);
         var response = resolve(op.path("responses").path(String.valueOf(res.getStatus())));
+        if (res.getStatus()==204) {
+            assertFalse(response.has("content"));
+            assertEquals(0,res.getContentAsByteArray().length);
+            return JSON.getNodeFactory().nullNode();
+        }
         assertTrue(response.has("content"), () -> "Undeclared status " + res.getStatus() + " on " + op.path("operationId"));
         var media = response.get("content").fieldNames().next();
         assertNotNull(res.getContentType());

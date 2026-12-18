@@ -55,8 +55,9 @@ paths:
       tags:
       - Access
       summary: Login
-      description: No authentication. Issue a 30-minute token even for pending or rejected applicants. Invalid
-        credentials or disabled account returns a generic 401.
+      description: No authentication. Issue a 30-minute access token and a 30-day rotating HttpOnly refresh
+        cookie, even for pending or rejected applicants. Invalid credentials or disabled account returns a generic
+        401.
       x-access: Public
       responses:
         '200':
@@ -70,6 +71,9 @@ paths:
               schema:
                 type: string
                 example: no-store
+            Set-Cookie:
+              schema:
+                type: string
         '400':
           $ref: '#/components/responses/Error400'
         '401':
@@ -85,6 +89,77 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Credentials'
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      tags:
+      - Access
+      summary: Refresh Session
+      description: Rotate the persistent refresh cookie and issue a new 30-minute access token. Require an allowed
+        Origin. Replayed refresh tokens are rejected and revoke the session.
+      x-access: Public cookie session
+      parameters:
+      - in: cookie
+        name: foodbridge_refresh
+        description: HttpOnly persistent refresh credential issued by login.
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+            Set-Cookie:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+  /auth/logout:
+    post:
+      operationId: logoutSession
+      tags:
+      - Access
+      summary: Logout
+      description: Revoke the current persistent session and clear its HttpOnly cookie. Require an allowed Origin.
+      x-access: Public cookie session
+      parameters:
+      - in: cookie
+        name: foodbridge_refresh
+        description: HttpOnly persistent refresh credential issued by login.
+        required: false
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Session revoked and refresh cookie cleared.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+            Set-Cookie:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
   /me:
     get:
       operationId: getMe

@@ -34,7 +34,7 @@ export function Brand() {
   );
 }
 export function Access({ register = false }) {
-  const { api, start, expired } = useDesk();
+  const { api, start, expired, logoutError } = useDesk();
   const [shown, reveal] = useState(false),
     [created, set] = useState(false);
   const task = useTask();
@@ -62,6 +62,9 @@ export function Access({ register = false }) {
             <Alert severity="info">
               Your session expired. Sign in again to continue.
             </Alert>
+          )}
+          {logoutError && !apply && (
+            <Alert severity="error">{logoutError}</Alert>
           )}
         </div>
         <form

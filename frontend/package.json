@@ -9,6 +9,7 @@
     "test": "vitest run",
     "lint": "eslint src",
     "browser": "node tests/browser.mjs",
+    "browser:auth": "node tests/persistent-login.mjs",
     "test:feedback": "node tests/feedback.mjs"
   },
   "dependencies": {

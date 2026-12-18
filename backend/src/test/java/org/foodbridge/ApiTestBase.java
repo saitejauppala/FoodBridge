@@ -105,7 +105,8 @@ abstract class ApiTestBase {
     String snapshot() throws Exception {
         var digest=MessageDigest.getInstance("SHA-256");
         for (String table : List.of("organization","account","food_listing","reservation","pickup","verification",
-                                     "correction","activity","notification","reservation_request","handover_feedback")) {
+                                     "correction","activity","notification","reservation_request","handover_feedback",
+                                     "persistent_login_session")) {
             db.query("SELECT * FROM "+table+" ORDER BY id",(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
                 for(int column=1;column<=rs.getMetaData().getColumnCount();column++) {
                     byte[] value=rs.getBytes(column);
