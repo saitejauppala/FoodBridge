@@ -69,6 +69,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, ApiErrors errors, AccessService access,
+            LoginSessions sessions,
             Environment environment,
             @Value("${foodbridge.origins}") List<String> origins,
             @Value("${springdoc.api-docs.enabled}") boolean docs) throws Exception {
@@ -81,6 +82,7 @@ class SecurityConfig {
         cors.setAllowedHeaders(List.of("Authorization","Content-Type","Accept","Idempotency-Key"));
         cors.setExposedHeaders(List.of("Retry-After","Content-Disposition","X-Trace-Id"));
         cors.setAllowedMethods(List.of("GET","POST","PATCH","PUT","DELETE","OPTIONS"));
+        cors.setAllowCredentials(true);
         var paths = PathPatternRequestMatcher.withDefaults();
         var publicDocs = new OrRequestMatcher(
             paths.matcher(HttpMethod.GET,"/v3/api-docs"),
@@ -99,7 +101,9 @@ class SecurityConfig {
                 a.requestMatchers(HttpMethod.GET, "/health").permitAll();
                 a.requestMatchers(HttpMethod.POST,
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/auth/refresh",
+                    "/api/auth/logout"
                 ).permitAll();
 
                 if (development) a.requestMatchers(publicDocs).permitAll();
@@ -115,7 +119,9 @@ class SecurityConfig {
                 .authenticationEntryPoint((req,res,ex) -> errors.write(req,res,Failure.unauthorized()))
                 .jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                     try {
-                        Actor actor = access.authenticate(Rules.id(jwt.getSubject()));
+                        String sessionId = jwt.getClaimAsString("sid");
+                        if (sessionId == null) throw new InvalidBearerTokenException("Invalid bearer token");
+                        Actor actor = access.authenticate(Rules.id(jwt.getSubject()), sessionId);
                         return UsernamePasswordAuthenticationToken.authenticated(actor, null, List.of());
                     } catch (Failure e) {
                         throw new InvalidBearerTokenException("Invalid bearer token");

@@ -35,9 +35,49 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description No authentication. Issue a 30-minute token even for pending or rejected applicants. Invalid credentials or disabled account returns a generic 401.
+         * @description No authentication. Issue a 30-minute access token and a 30-day rotating HttpOnly refresh cookie, even for pending or rejected applicants. Invalid credentials or disabled account returns a generic 401.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Session
+         * @description Rotate the persistent refresh cookie and issue a new 30-minute access token. Require an allowed Origin. Replayed refresh tokens are rejected and revoke the session.
+         */
+        post: operations["refreshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Revoke the current persistent session and clear its HttpOnly cookie. Require an allowed Origin.
+         */
+        post: operations["logoutSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1237,6 +1277,7 @@ export interface operations {
             200: {
                 headers: {
                     "Cache-Control"?: string;
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1246,6 +1287,60 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    refreshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description HttpOnly persistent refresh credential issued by login. */
+                foodbridge_refresh?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            409: components["responses"]["Error409"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    logoutSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description HttpOnly persistent refresh credential issued by login. */
+                foodbridge_refresh?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked and refresh cookie cleared. */
+            204: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error403"];
             500: components["responses"]["Error500"];
         };
     };

@@ -41,14 +41,17 @@ public class AccessService {
 
     private final Accounts accounts;
     private final Organizations organizations;
+    private final LoginSessions sessions;
     private final PasswordEncoder passwords;
     private final JdbcClient db;
     private final Clock clock;
     private final String dummyHash;
 
-    AccessService(Accounts accounts, Organizations organizations, PasswordEncoder passwords, JdbcClient db, Clock clock) {
+    AccessService(Accounts accounts, Organizations organizations, LoginSessions sessions,
+                  PasswordEncoder passwords, JdbcClient db, Clock clock) {
         this.accounts = accounts;
         this.organizations = organizations;
+        this.sessions = sessions;
         this.passwords = passwords;
         this.db = db;
         this.clock = clock;
@@ -110,7 +113,12 @@ public class AccessService {
     }
 
     @Transactional(readOnly=true)
-    public Actor authenticate(long id) {
+    public Actor authenticate(long id, String sessionId) {
+        if (!sessions.active(sessionId)) throw unauthorized();
+        return accounts.findByIdAndActiveTrue(id).orElseThrow(org.foodbridge.common.Failure::unauthorized).actor();
+    }
+
+    Actor fixtureActor(long id) {
         return accounts.findByIdAndActiveTrue(id).orElseThrow(org.foodbridge.common.Failure::unauthorized).actor();
     }
 
