@@ -4,6 +4,8 @@ FoodBridge models direct pickup between approved organizations. A donor publishe
 
 The React collection desk uses one Spring Boot API with MySQL. See the [Render runbook](docs/deployment/RENDER-DEPLOYMENT.md), [environment settings](docs/deployment/ENVIRONMENT-VARIABLES.md), [verification record](docs/deployment/VERIFICATION.md) and [mentor guide](docs/deployment/DEMO-GUIDE.md). The original [partial run](docs/evidence/backend-partial.txt) is historical.
 
+Approved donors and recipients can use the Pickup Calendar to review their organization-scoped proposed, confirmed and completed pickups. Confirmed upcoming pickups can be downloaded as `.ics` events; exported events do not automatically synchronize with later booking changes.
+
 ## Quick start with installed MySQL binaries
 
 Use a JDK that targets Java 21, MySQL Server 8 binaries, Node 22.12+ and npm. Run as a regular user. Keep the existing ignored .env private. On a fresh clone run `node scripts/local-env.mjs` once from the repository root. It refuses to replace an existing file. Ensure no other server owns 8080 or 5173. Use separate terminals.
@@ -17,7 +19,7 @@ These commands work from Windows and Unix shells. The Compose and Maven alternat
 
 ## Frontend and full-stack checks
 
-From frontend run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Regenerate types after changing the contract with `npx openapi-typescript ../docs/FoodBridge-OpenAPI.yaml -o src/schema.ts`.
+From frontend run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Calendar unit tests cover backend status mapping, local timezone dates, pagination and `.ics` generation. Regenerate types after changing the contract with `npx openapi-typescript ../docs/FoodBridge-OpenAPI.yaml -o src/schema.ts`.
 
 With Chrome installed, both servers running and a disposable fixture, run `npm run browser`, then `node tests/views.mjs` and `node tests/boundaries.mjs`. They create synthetic transactions, capture views and exercise lost responses, concurrency, focus, validation and zoom. Run once per fresh fixture for predictable history. Use a separate fresh rehearsal for Postman. Do not upload the environment or run these scripts against shared data.
 
