@@ -957,6 +957,331 @@ th:last-child {
     padding-inline: 6px;
   }
 }
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.calendar-main,
+.calendar-details,
+.upcoming-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.calendar-toolbar,
+.calendar-month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.calendar-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.calendar-month {
+  flex-wrap: wrap;
+}
+.calendar-month h2 {
+  min-width: 150px;
+  text-align: center;
+}
+.calendar-filter {
+  flex: 0 1 200px;
+}
+.calendar-filter select {
+  margin-top: 4px;
+}
+.calendar-grid {
+  display: flex;
+  flex-direction: column;
+}
+.calendar-weekdays,
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+}
+.calendar-weekdays {
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.calendar-day {
+  min-height: 116px;
+  border: 1px solid var(--line);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.calendar-day.outside {
+  background: #f7f9f6;
+}
+.calendar-day.selected {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.calendar-day-number {
+  min-height: 30px;
+  width: 30px;
+  border-radius: 50%;
+}
+.calendar-day-number[aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+}
+.calendar-event {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  gap: 4px;
+  text-align: left;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: #162e26;
+  background: #eef1ed;
+}
+.calendar-event[aria-pressed="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.calendar-event-time {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+.calendar-event-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendar-event.awaiting,
+.calendar-status.awaiting,
+.legend-dot.awaiting {
+  background: #fff1d5;
+  color: #7a4309;
+}
+.calendar-event.confirmed,
+.calendar-status.confirmed,
+.legend-dot.confirmed {
+  background: #e6f3eb;
+  color: #126044;
+}
+.calendar-event.collected,
+.calendar-status.collected,
+.legend-dot.collected {
+  background: #eaf2fa;
+  color: #235582;
+}
+.calendar-event.verified,
+.calendar-status.verified,
+.legend-dot.verified {
+  background: #dcefe4;
+  color: #0b4935;
+}
+.calendar-event.cancelled,
+.calendar-status.cancelled,
+.legend-dot.cancelled,
+.calendar-event.expired,
+.calendar-status.expired,
+.legend-dot.expired {
+  background: #f2e8e7;
+  color: #822d2c;
+}
+.calendar-event.disputed,
+.calendar-status.disputed,
+.legend-dot.disputed {
+  background: #f3e8f4;
+  color: #69336b;
+}
+.calendar-more {
+  min-height: 24px;
+  padding-inline: 4px;
+  text-align: left;
+  font-size: 12px;
+}
+.calendar-status {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+}
+.calendar-details dl {
+  width: 100%;
+}
+.calendar-details dd {
+  font-size: 14px;
+}
+.calendar-details .MuiButton-root {
+  align-self: flex-start;
+}
+.calendar-export-note {
+  font-size: 13px;
+}
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.calendar-legend h3 {
+  width: 100%;
+  font-size: 15px;
+}
+.calendar-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.legend-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.upcoming-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  gap: 4px;
+}
+.upcoming-item > span:first-child {
+  font-size: 13px;
+  color: var(--quiet);
+}
+.upcoming-item strong {
+  font-weight: 600;
+}
+.upcoming-item small {
+  font-size: 12px;
+}
+.calendar-mobile-agenda {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+    gap: 12px;
+  }
+  .calendar-day {
+    min-height: 92px;
+  }
+  .calendar-event {
+    display: block;
+    min-height: 21px;
+  }
+  .calendar-event-name {
+    display: block;
+  }
+}
+@media (max-width: 759px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-main,
+  .calendar-details,
+  .upcoming-agenda {
+    gap: 12px;
+  }
+  .calendar-main {
+    padding: 12px !important;
+  }
+  .calendar-toolbar {
+    align-items: flex-start;
+  }
+  .calendar-month {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .calendar-month h2 {
+    min-width: auto;
+    font-size: 16px;
+  }
+  .calendar-month .MuiButton-root {
+    padding-inline: 6px;
+  }
+  .calendar-filter {
+    flex: 1 1 100%;
+  }
+  .calendar-day {
+    min-height: 68px;
+    padding: 2px;
+  }
+  .calendar-event {
+    height: 8px;
+    min-height: 8px;
+    padding: 0;
+    border-radius: 4px;
+    font-size: 0;
+  }
+  .calendar-event-time,
+  .calendar-event-name {
+    display: none;
+  }
+  .calendar-more {
+    min-height: 18px;
+    padding: 0;
+    font-size: 10px;
+  }
+  .calendar-weekdays {
+    font-size: 11px;
+  }
+  .calendar-weekdays,
+  .calendar-week {
+    gap: 1px;
+  }
+  .calendar-legend {
+    gap: 6px 10px;
+  }
+  .calendar-mobile-agenda {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .calendar-mobile-agenda h2 {
+    font-size: 17px;
+  }
+  .calendar-mobile-agenda .calendar-event {
+    height: auto;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14px;
+    gap: 8px;
+  }
+  .calendar-mobile-agenda .calendar-event-time,
+  .calendar-mobile-agenda .calendar-event-name {
+    display: inline;
+  }
+}
+@media (max-width: 380px) {
+  .calendar-month .MuiButton-root {
+    min-width: 40px;
+    font-size: 12px;
+  }
+  .calendar-month h2 {
+    font-size: 14px;
+  }
+}
 @media (max-width: 480px) {
   .heading:has(+ form .reportFilters) > div:first-child {
     flex-basis: 100%;

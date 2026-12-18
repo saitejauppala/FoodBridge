@@ -139,6 +139,7 @@ export function allowed(a: S["Account"], path: string) {
   if (dest !== "/donor" && dest !== "/discover") return false;
   return (
     /^\/(pickups(\/[1-9]\d*)?|reports)$/.test(path) ||
+    path === "/calendar" ||
     (path === dest + "/new" && dest === "/donor") ||
     (path.startsWith(dest + "/") &&
       /^[1-9]\d*$/.test(path.slice(dest.length + 1)))

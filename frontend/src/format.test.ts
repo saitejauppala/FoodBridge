@@ -92,6 +92,17 @@ it("rechecks protected return destinations by decision and role", () => {
   };
   expect(home(a)).toBe("/discover");
   expect(allowed(a, "/pickups/4")).toBe(true);
+  expect(allowed(a, "/calendar")).toBe(true);
+  expect(
+    allowed(
+      {
+        ...a,
+        role: "DONOR",
+        organization: { ...a.organization!, type: "DONOR" },
+      },
+      "/calendar",
+    ),
+  ).toBe(true);
   for (const path of [
     "//example.test",
     "/donor",
@@ -102,4 +113,15 @@ it("rechecks protected return destinations by decision and role", () => {
   ])
     expect(allowed(a, path)).toBe(false);
   expect(allowed({ ...a, organization: undefined }, "/reports")).toBe(false);
+  expect(allowed({ ...a, organization: undefined }, "/calendar")).toBe(false);
+  expect(
+    allowed(
+      {
+        ...a,
+        organization: { ...a.organization!, decision: "PENDING" },
+      },
+      "/calendar",
+    ),
+  ).toBe(false);
+  expect(allowed({ ...a, role: "REVIEWER" }, "/calendar")).toBe(false);
 });
