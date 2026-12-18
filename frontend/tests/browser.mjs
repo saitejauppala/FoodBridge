@@ -265,8 +265,8 @@ async function race(d, r, w, name) {
 async function swagger() {
   const p = await browser.newPage();
   await p.goto("http://127.0.0.1:8080/swagger-ui/index.html");
-  await p.locator(".opblock").nth(38).waitFor();
-  assert.equal(await p.locator(".opblock").count(), 39);
+  await p.locator(".opblock").nth(31).waitFor();
+  assert.equal(await p.locator(".opblock").count(), 32);
   const me = p.locator("#operations-Access-getMe");
   await me.locator(".opblock-summary").click();
   await me.getByText("Try it out").click();
@@ -276,7 +276,7 @@ async function swagger() {
   );
   await me.getByText("Execute", { exact: true }).click();
   assert.equal((await response).status(), 401);
-  console.log("PASS Swagger 39 operations and /api/me");
+  console.log("PASS Swagger 32 operations and /api/me");
   await p.close();
 }
 await run(async () => {
@@ -285,6 +285,7 @@ await run(async () => {
   const d = await page(),
     r = await page(390),
     w = await page(320);
+  await w.clock.install();
   await Promise.all([login(d, "donor"), login(r, "north"), login(w, "west")]);
   const loaf = "Multigrain rolls" + batch;
   await publish(d, loaf, "PIECE", "12");
@@ -379,27 +380,9 @@ await run(async () => {
       assert.equal(row[key], "");
   }
   await d.reload();
-  await d.locator("header").waitFor();
-  assert.equal(await field(d, "password").count(), 0);
+  await field(d, "password").waitFor();
   assert.equal(await d.locator("table").count(), 0);
-  await w.clock.install();
   await w.clock.fastForward(31 * 60000);
-  await w.route("**/api/reports/impact**", (route) =>
-    route.fulfill({
-      status: 401,
-      contentType: "application/json",
-      body: JSON.stringify({ status: 401, code: "UNAUTHORIZED", message: "Expired." }),
-    }),
-    { times: 1 },
-  );
-  await w.route("**/api/auth/refresh", (route) =>
-    route.fulfill({
-      status: 401,
-      contentType: "application/json",
-      body: JSON.stringify({ status: 401, code: "UNAUTHORIZED", message: "Expired." }),
-    }),
-  );
-  await click(w, "Apply");
   await see(w, /session expired/);
-  console.log("PASS inbox, CSV failure and retry, refresh after reload, expired session");
+  console.log("PASS inbox, CSV failure and retry, reload, expiry");
 });

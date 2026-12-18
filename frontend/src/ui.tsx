@@ -28,11 +28,6 @@ export const Auth = createContext<{
   update: (a: Account) => void;
   logout: () => void;
   expired: boolean;
-  initializing: boolean;
-  restoreError?: Issue;
-  logoutError?: string;
-  restore: () => void;
-  continueToSignIn: () => void;
 } | null>(null);
 export function useDesk() {
   const value = useContext(Auth);

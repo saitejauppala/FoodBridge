@@ -61,7 +61,7 @@ class DemoFixture implements ApplicationRunner {
             sample.version = 0L;
             access.decide(reviewer,newAccount.organization().id(),sample);
         }
-        return access.fixtureActor(newAccount.id());
+        return access.authenticate(newAccount.id());
     }
 
     private void publish(Actor donor, String name, String category, String unit, int amount, int minutes,
