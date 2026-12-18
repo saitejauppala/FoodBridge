@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "eslint src",
-    "browser": "node tests/browser.mjs"
+    "browser": "node tests/browser.mjs",
+    "test:feedback": "node tests/feedback.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

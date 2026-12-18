@@ -122,6 +122,17 @@ export function client(
     bookings: (q: Query, s?: AbortSignal) =>
       get<S["BookingPage"]>("/reservations", q, s),
     booking: (id: number) => get<Booking>(book(id)),
+    feedback: (q: Query, s?: AbortSignal) =>
+      get<S["FeedbackPage"]>("/me/feedback", q, s),
+    feedbackSummary: () => get<S["FeedbackSummary"]>("/me/feedback/summary"),
+    submitFeedback: (id: number, v: S["FeedbackInput"]) =>
+      post<S["Feedback"]>(pickup(id) + "/feedback", v),
+    respondToFeedback: (id: number, response: string) =>
+      post<S["Feedback"]>("/feedback/" + id + "/response", { response }),
+    disputes: (q: Query, s?: AbortSignal) =>
+      get<S["BookingPage"]>("/me/disputes", q, s),
+    corrections: (id: number, page: number) =>
+      get<S["CorrectionPage"]>(book(id) + "/corrections", { page }),
     slot: (id: number, v: S["SlotAction"]) =>
       patch<Booking>(book(id) + "/pickup-slot", v),
     cancel: (id: number, v: S["Reason"]) =>

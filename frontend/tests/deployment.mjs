@@ -39,6 +39,8 @@ const paths = [
   "/donor/new",
   "/discover",
   "/pickups",
+  "/feedback",
+  "/disputes",
   "/reports",
 ];
 if (listing && reservation) {
