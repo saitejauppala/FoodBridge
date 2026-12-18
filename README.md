@@ -2,7 +2,24 @@
 
 FoodBridge models direct pickup between approved organizations. A donor publishes a lot. Recipients reserve portions, negotiate pickup times and record their own measurements. Agreement determines the verified quantity.
 
-**Status** — Backend implementation and test sources are in place. Gate A is open. The Windows Maven Wrapper could not download Maven Central artifacts in this workspace. The Spring application, HTTP tests and live OpenAPI comparison remain unverified. React and browser work are deferred until the backend passes. See [observed results](docs/evidence/backend-partial.txt).
+The React collection desk uses one Spring Boot API with MySQL. See the [Render runbook](docs/deployment/RENDER-DEPLOYMENT.md), [environment settings](docs/deployment/ENVIRONMENT-VARIABLES.md), [verification record](docs/deployment/VERIFICATION.md) and [mentor guide](docs/deployment/DEMO-GUIDE.md). The original [partial run](docs/evidence/backend-partial.txt) is historical.
+
+## Quick start with installed MySQL binaries
+
+Use a JDK that targets Java 21, MySQL Server 8 binaries, Node 22.12+ and npm. Run as a regular user. Keep the existing ignored .env private. On a fresh clone run `node scripts/local-env.mjs` once from the repository root. It refuses to replace an existing file. Ensure no other server owns 8080 or 5173. Use separate terminals.
+
+1. From the root, run `node scripts/verify-mysql.mjs`. This builds the JAR and runs both gates against a new private instance. On Unix set MYSQL_BIN to the directory containing mysqld and mysqladmin if they are outside PATH.
+2. From the root, run `node scripts/verify-mysql.mjs --rehearse`. Wait for startup and the fixture to finish. This uses an isolated foodbridge_demo schema, a random loopback port and fresh signing keys. It reads the synthetic example.test reviewer identity and two passwords from .env. It does not connect to an installed database service. Keep this terminal running.
+3. In another terminal run `cd frontend`, `npm ci` and `npm run dev`. On Windows use `npm.cmd` if PowerShell blocks npm.ps1. Visit [FoodBridge](http://localhost:5173/login) with the synthetic accounts in the mentor guide. Use localhost for the frontend so the origin matches UI_ORIGINS. The Vite proxy forwards /api once to loopback port 8080. Leave VITE_API_URL unset locally. On Render set it to the deployed HTTPS API ending in /api. Never place secrets in VITE variables.
+4. Stop Vite and the rehearsal with Ctrl+C. Alternatively create an empty file named stop inside the exact rehearsal directory printed at startup and wait for the shutdown message. Each new rehearsal starts empty, preserving previous data directories under ignored .local. Stop the running JAR before rebuilding on Windows. Keep .local private and exclude it from shared archives.
+
+These commands work from Windows and Unix shells. The Compose and Maven alternatives below are for an independently configured database. Choose one startup method at a time.
+
+## Frontend and full-stack checks
+
+From frontend run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Regenerate types after changing the contract with `npx openapi-typescript ../docs/FoodBridge-OpenAPI.yaml -o src/schema.ts`.
+
+With Chrome installed, both servers running and a disposable fixture, run `npm run browser`, then `node tests/views.mjs` and `node tests/boundaries.mjs`. They create synthetic transactions, capture views and exercise lost responses, concurrency, focus, validation and zoom. Run once per fresh fixture for predictable history. Use a separate fresh rehearsal for Postman. Do not upload the environment or run these scripts against shared data.
 
 ## Prerequisites
 
@@ -65,6 +82,9 @@ sh mvnw -Dspring-boot.run.profiles=local,demo spring-boot:run
 
 On startup, Flyway applies pending versioned migrations and Hibernate validates mapped entities. Add future migrations in dependency order. Leave applied scripts unchanged. Inspect the local [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) or the [machine-readable document](http://127.0.0.1:8080/v3/api-docs). The API begins at `http://127.0.0.1:8080/api`. Send a Bearer token in the header. Tokens expire after 30 minutes. Sign in again to obtain another.
 
+The local profile reads ../.env from the backend working directory. The normal JDBC configuration uses MYSQL_PORT (default 3307), MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD. Existing DB_URL, DB_USER and DB_PASSWORD overrides are supported. Check for stale overrides including SPRING_DATASOURCE_* before launching. Do not use a root login. Use a dedicated schema account and UTC session settings. Use separate reviewer and demo passwords. Keep the two random keys distinct. Local seeding requires local,demo and one provisioned reviewer. Changing .env does not reset existing accounts or refresh inventory.
+
+Open Swagger without an Authorization header. Public GET access requires development configuration. If it returns 401, check the process owning 8080, working directory, local profile, copied resources and actual /v3/api-docs response. A protected call from Swagger needs a valid token. The UI already uses the /api server prefix.
 
 The seed creates two sample offers with relative deadlines on first load. Normal registrations always start pending. A reviewer must perform an independent check before deciding. All credentials, organizations and food data used for demonstrations should be synthetic.
 
