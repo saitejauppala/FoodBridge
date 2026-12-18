@@ -24,6 +24,10 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.core.env.Environment;
 import org.springframework.web.cors.*;
 
 @Configuration
@@ -31,7 +35,7 @@ class SecurityConfig {
     @Bean PasswordEncoder passwords() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    @Profile({"local","test"})
+    @Profile({"local","test","render"})
     @org.springframework.core.annotation.Order(0)
     ApplicationRunner reviewer(AccessService access, @Value("${foodbridge.reviewer-email}") String email,
                                 @Value("${foodbridge.reviewer-password}") String password) {
@@ -65,27 +69,49 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, ApiErrors errors, AccessService access,
+            Environment environment,
             @Value("${foodbridge.origins}") List<String> origins,
             @Value("${springdoc.api-docs.enabled}") boolean docs) throws Exception {
         if (origins.isEmpty() || origins.contains("*")) throw new IllegalStateException("Set explicit UI origins.");
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(origins);
-        cors.setAllowedHeaders(List.of("Authorization","Content-Type","Idempotency-Key"));
+        if (environment.matchesProfiles("render") && (origins.size() != 1
+            || !origins.get(0).matches("https://[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+")))
+            throw new IllegalStateException("Set UI_ORIGINS to the exact HTTPS site origin.");
+        cors.setAllowedHeaders(List.of("Authorization","Content-Type","Accept","Idempotency-Key"));
         cors.setExposedHeaders(List.of("Retry-After","Content-Disposition","X-Trace-Id"));
         cors.setAllowedMethods(List.of("GET","POST","PATCH","OPTIONS"));
+        var paths = PathPatternRequestMatcher.withDefaults();
+        var publicDocs = new OrRequestMatcher(
+            paths.matcher(HttpMethod.GET,"/v3/api-docs"),
+            paths.matcher(HttpMethod.GET,"/v3/api-docs/swagger-config"),
+            paths.matcher(HttpMethod.GET,"/v3/api-docs.yaml"),
+            paths.matcher(HttpMethod.GET,"/swagger-ui.html"),
+            paths.matcher(HttpMethod.GET,"/swagger-ui/**"));
+        boolean development = docs && environment.matchesProfiles("local", "test")
+            && java.util.Arrays.stream(environment.getActiveProfiles())
+                .allMatch(List.of("local","demo","test")::contains);
+        var bearer = new DefaultBearerTokenResolver();
         http.csrf(c -> c.disable()).cors(c -> c.configurationSource(req -> cors))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .requestCache(c -> c.disable())
             .authorizeHttpRequests(a -> {
-                a.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll();
-                if (docs) a.requestMatchers("/v3/api-docs","/v3/api-docs/**","/v3/api-docs.yaml",
-                                            "/swagger-ui.html","/swagger-ui/**").permitAll();
-                a.requestMatchers("/api/**").authenticated().anyRequest().denyAll();
+                a.requestMatchers(HttpMethod.GET, "/health").permitAll();
+                a.requestMatchers(HttpMethod.POST,
+                    "/api/auth/register",
+                    "/api/auth/login"
+                ).permitAll();
+
+                if (development) a.requestMatchers(publicDocs).permitAll();
+
+                a.requestMatchers("/api/**").authenticated()
+                .anyRequest().denyAll();
             })
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req,res,ex) -> errors.write(req,res,Failure.unauthorized()))
                 .accessDeniedHandler((req,res,ex) -> errors.write(req,res,Failure.forbidden())))
             .oauth2ResourceServer(o -> o
+                .bearerTokenResolver(req -> development && publicDocs.matches(req) ? null : bearer.resolve(req))
                 .authenticationEntryPoint((req,res,ex) -> errors.write(req,res,Failure.unauthorized()))
                 .jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                     try {

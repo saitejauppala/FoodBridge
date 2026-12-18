@@ -9,6 +9,67 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AccessInventoryIT extends ApiTestBase {
     @Test
+    void tiedApplicationsAndCompetingDecisions() throws Exception {
+        members();
+        var one=signup("RECIPIENT",false);
+        var two=signup("DONOR",false);
+        get(403,QUEUE,donor);
+        var queue=get(200,QUEUE+"?size=50",reviewer);
+        var items=queue.path("items");
+        assertEquals(one.org(),items.get(items.size()-2).at("/organization/id").asLong());
+        assertEquals(two.org(),items.get(items.size()-1).at("/organization/id").asLong());
+        assertEquals(1,count("SELECT COUNT(*) FROM account WHERE organization_id=? AND password_hash LIKE '$2%'",one.org()));
+        var path=QUEUE+"/"+one.org()+"/decision";
+        var accept=body("version",0,"decision","APPROVED");
+        var decline=body("version",0,"decision","REJECTED","reason","   ");
+        post(422,path,reviewer,decline);
+        decline.put("reason","Independent check failed");
+        var outcomes=race(()->request("POST",path,reviewer,accept,null),
+                          ()->request("POST",path,reviewer,decline,null));
+        assertEquals(List.of(200,409),outcomes.stream().map(Result::status).sorted().toList());
+        assertEquals(1,count("SELECT COUNT(*) FROM activity WHERE event_type='REVIEWED' AND organization_id=?",one.org()));
+        assertEquals(1,count("SELECT COUNT(*) FROM organization WHERE id=? AND reviewer_id IS NOT NULL AND reviewed_at IS NOT NULL AND version=1",one.org()));
+        var invalid=body("email",two.email(),"password",uuid());
+        var wrong=post(401,"/api/auth/login",null,invalid);
+        var unknown=post(401,"/api/auth/login",null,invalid.put("email",uuid()+"@example.test"));
+        for(String key:List.of("code","message","fieldErrors")) assertEquals(wrong.get(key),unknown.get(key));
+    }
+
+    @Test
+    void stableScopePaginationAndLiteralSearch() throws Exception {
+        members();
+        String other=signup("DONOR",true).token();
+        String term=uuid();
+        String due=future(600);
+        var food=food("KG",5,600).put("name",term+" %_ crate");
+        long first=post(201,LOT,donor,food).get("id").asLong();
+        long second=post(201,LOT,donor,food).get("id").asLong();
+        post(201,LOT,other,food);
+        long third=post(201,LOT,donor,food.put("name",term+" XY crate")).get("id").asLong();
+        for(long id:List.of(first,second,third))post(200,LOT+"/"+id+"/publish",donor,body("version",0));
+        String filter="?q="+term;
+        var mine=get(200,"/api/me/listings"+filter+"&size=1",donor);
+        assertEquals(3,mine.get("total").asInt());
+        assertEquals(third,mine.at("/items/0/id").asLong());
+        assertEquals(second,get(200,"/api/me/listings"+filter+"&size=1&page=1",donor).at("/items/0/id").asLong());
+        var offers=get(200,LOT+filter+" %_",recipient);
+        assertEquals(2,offers.get("total").asInt());
+        assertEquals(first,offers.at("/items/0/id").asLong());
+        assertEquals(second,offers.at("/items/1/id").asLong());
+        assertEquals(0,get(200,LOT+filter+"&deadlineBefore="+due,recipient).get("total").asInt());
+    }
+
+    @Test
+    void documentationIsNotPublicWhenDisabled() throws Exception {
+        for (String path : List.of("/swagger-ui/index.html","/swagger-ui.html","/v3/api-docs",
+                "/v3/api-docs.yaml","/v3/api-docs/swagger-config","/swagger-ui/swagger-ui.css")) {
+            int status=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path))
+                .andReturn().getResponse().getStatus();
+            assertTrue(status==401 || status==403 || status==404,path+" returned "+status);
+        }
+    }
+
+    @Test
     void everyProtectedOperationRequiresABearerToken() throws Exception {
         int checked=0;
         var paths=Wire.SPEC.path("paths").fields();

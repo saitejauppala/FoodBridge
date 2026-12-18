@@ -42,10 +42,11 @@ public class Handover {
     private final Events events;
     private final TransactionTemplate tx;
     private final SecretKeySpec key;
-    private final SecureRandom random = new SecureRandom();
+    private final SecureRandom random;
 
     public Handover(Bookings bookings, JdbcClient db, Events events, TransactionTemplate tx,
-                    @Value("${foodbridge.pickup-key}") String secret) {
+                    @Value("${foodbridge.pickup-key}") String secret, SecureRandom random) {
+        this.random = random;
         this.bookings = bookings;
         this.db = db;
         this.events = events;

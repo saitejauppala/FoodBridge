@@ -67,6 +67,7 @@ public class Reports {
         boolean inventory = a.donor() && !f.has("status");
         Map<String,Object> args = new HashMap<>();
         args.put("org",a.org());
+        args.put("donor",a.donor());
         args.put("start",sql(from));
         args.put("end",sql(to));
         args.put("now",sql(clock.instant()));
@@ -84,7 +85,8 @@ public class Reports {
         String query = """
             WITH scoped AS (
                 SELECT l.unit,l.deadline,l.published_at,r.created_at,r.quantity,p.collected_at,
-                       v.donor_qty,v.verified_at,v.verified_qty,
+                       CASE WHEN :donor OR v.recipient_at IS NOT NULL THEN v.donor_qty ELSE 0 END donor_qty,
+                       v.verified_at,v.verified_qty,
             """ + Bookings.EFFECTIVE + """
                   effective
                 FROM reservation r JOIN food_listing l ON l.id=r.listing_id

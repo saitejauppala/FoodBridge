@@ -25,6 +25,15 @@ abstract class ApiTestBase {
     @TestConfiguration
     static class FixedTime {
         @Bean @Primary TestClock controlledTime() { return new TestClock(); }
+        // Only this test context issues a deterministic sequence with leading zeroes.
+        @Bean @Primary java.security.SecureRandom testPickupSequence() {
+            return new java.security.SecureRandom() {
+                private int next;
+                @Override public synchronized int nextInt(int bound) {
+                    return ++next % bound;
+                }
+            };
+        }
     }
 
     private static final MySQLContainer<?> MYSQL;

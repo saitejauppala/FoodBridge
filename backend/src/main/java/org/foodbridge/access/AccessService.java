@@ -82,6 +82,7 @@ public class AccessService {
 
     @Transactional
     public void provision(String email, String password) {
+        password(password);
         var existing = accounts.findByEmail(normalize(email));
         if (existing.isEmpty()) create("Local reviewer", normalize(email), password, null);
         else existing.get().actor().reviewer();

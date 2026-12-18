@@ -9,6 +9,34 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RescueIT extends ApiTestBase {
     @Test
+    void reportsRespectIndependentReceipt() throws Exception {
+        String previous = null;
+        for (int measured : List.of(5,7)) {
+            members();
+            var b = confirmed(publish("KG",10,900),7);
+            var collected = post(200,pickup(b)+"/confirm-collection",donor,
+                body("version",version(b),"quantity",measured,"code",issue(b),"note","Measured at pickup"));
+            assertEquals(measured,collected.at("/evidence/donorQty").asInt());
+            assertFalse(get(200,booking(b),recipient).has("evidence"));
+            assertFalse(get(200,BOOK,recipient).at("/items/0").has("evidence"));
+            assertFalse(get(200,INBOX,recipient).toString().contains("Measured at pickup"));
+            for (String filter : List.of("", "&status=COLLECTED")) {
+                assertEquals(measured,get(200,REPORT+RANGE+filter,donor).at("/rows/0/collectedQty").asInt());
+                var row = get(200,REPORT+RANGE+filter,recipient).at("/rows/0");
+                assertEquals(0,row.get("collectedQty").asInt());
+                var csv = get(200,REPORT+".csv"+RANGE+filter,recipient).asText();
+                assertTrue(csv.contains("\"KG\",,\"7.000\",\"0.000\""));
+                if(previous != null) assertEquals(previous,csv);
+                previous = csv;
+            }
+            clock.advance(1);
+            String untilReceipt = "?from=2030-04-01T00:00:00Z&to="+future(0);
+            post(200,pickup(b)+"/verify",recipient,body("version",version(collected),"quantity",7));
+            assertEquals(measured,get(200,REPORT+untilReceipt,recipient).at("/rows/0/collectedQty").asInt());
+        }
+    }
+
+    @Test
     void competeReplayReconcileAndReport()throws Exception {
         members();
         String second=signup("RECIPIENT",true).token();

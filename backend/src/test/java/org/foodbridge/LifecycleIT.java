@@ -7,6 +7,42 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LifecycleIT extends ApiTestBase {
     @Test
+    void codeIsShortLivedAndConfirmedCancellationReleasesOnce() throws Exception {
+        members();
+        long lot=publish("KG",4,120);
+        var confirmed=confirmed(lot,3);
+        var code=post(200,pickup(confirmed)+"/code",recipient,body("version",version(confirmed)));
+        assertTrue(code.path("code").asText().matches("0[0-9]{5}"));
+        assertEquals(future(120),code.path("expiresAt").asText());
+        assertEquals(version(confirmed),version(get(200,booking(confirmed),recipient)));
+        var cancel=body("version",version(confirmed),"reason","Schedule changed");
+        post(200,booking(confirmed)+"/cancel",donor,cancel);
+        post(409,booking(confirmed)+"/cancel",recipient,cancel);
+        assertEquals(4,get(200,LOT+"/"+lot,donor).path("remaining").asInt());
+        assertEquals(0,count("SELECT COUNT(*) FROM pickup WHERE reservation_id=? AND code_digest IS NOT NULL",
+                             confirmed.path("id").asLong()));
+        assertFalse(get(200,booking(confirmed),recipient).has("address"));
+    }
+
+    @Test
+    void urgentNoticesRespectAreaAndApproval() throws Exception {
+        members();
+        var outside=signup("RECIPIENT",true);
+        var pending=signup("RECIPIENT",false);
+        db.update("UPDATE organization SET area='Outside' WHERE id=?",outside.org());
+        long id=publish("KG",2,7201);
+        jobs.urgent();
+        String query="SELECT COUNT(*) FROM notification WHERE kind='URGENT' AND resource_id=? AND account_id=?";
+        long account=get(200,"/api/me",recipient).get("id").asLong();
+        assertEquals(0,count(query,id,account));
+        clock.advance(1);
+        jobs.urgent(); jobs.urgent();
+        assertEquals(1,count(query,id,account));
+        assertEquals(0,count(query,id,outside.id()));
+        assertEquals(0,count(query,id,pending.id()));
+    }
+
+    @Test
     void rotateLockRetryAndConfirmOnlyOnce()throws Exception {
         members();
         long lot=publish("KG",1,3600);

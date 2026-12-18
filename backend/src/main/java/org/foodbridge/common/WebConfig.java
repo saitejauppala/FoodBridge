@@ -29,9 +29,9 @@ class WebConfig implements WebMvcConfigurer {
             .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
     }
 
-    @Bean @Order(Ordered.HIGHEST_PRECEDENCE)
-    OncePerRequestFilter traceFilter() {
-        return new OncePerRequestFilter() {
+    @org.springframework.stereotype.Component
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    static class TraceFilter extends OncePerRequestFilter {
             @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
                                                       FilterChain chain) throws ServletException, IOException {
                 long start = System.nanoTime();
@@ -46,7 +46,6 @@ class WebConfig implements WebMvcConfigurer {
                              id, res.getStatus(), (System.nanoTime() - start) / 1_000_000);
                 }
             }
-        };
     }
 
     @Override public void addInterceptors(InterceptorRegistry registry) {

@@ -13,9 +13,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Run explicitly after verify. Compare an actual HTTP response from the local documentation server. */
 @SpringBootTest(classes={FoodBridge.class,ApiTestBase.FixedTime.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties={"springdoc.api-docs.enabled=true","springdoc.api-docs.version=OPENAPI_3_0"})
+@TestPropertySource(properties={"springdoc.api-docs.enabled=true","springdoc.api-docs.version=OPENAPI_3_0",
+    "springdoc.swagger-ui.enabled=true","spring.web.resources.add-mappings=true","springdoc.paths-to-match=/api/**"})
 class ContractCheck extends ApiTestBase {
     @LocalServerPort int port;
+
+    @Test
+    void documentationIsPublicAndProtectedApisRemainSecure() throws Exception {
+        for (String path : List.of("/swagger-ui/index.html","/v3/api-docs","/v3/api-docs/swagger-config",
+                "/swagger-ui/swagger-ui.css","/swagger-ui/swagger-ui-bundle.js","/v3/api-docs.yaml")) {
+            var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).GET().build();
+            var response=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofString());
+            assertEquals(200,response.statusCode(),path);
+            var stale=HttpRequest.newBuilder(request,(k,v)->true).header("Authorization","Bearer invalid").build();
+            assertEquals(200,HttpClient.newHttpClient().send(stale,HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+
+        var protectedRequest=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/me")).GET().build();
+        var protectedResponse=HttpClient.newHttpClient().send(protectedRequest,HttpResponse.BodyHandlers.ofString());
+        assertEquals(401,protectedResponse.statusCode());
+
+        var invalidRequest=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/me"))
+            .header("Authorization","Bearer invalid-token").GET().build();
+        var invalidResponse=HttpClient.newHttpClient().send(invalidRequest,HttpResponse.BodyHandlers.ofString());
+        assertEquals(401,invalidResponse.statusCode());
+    }
 
     private static Set<String> keys(JsonNode node) {
         var keys=new TreeSet<String>();
@@ -87,6 +109,10 @@ class ContractCheck extends ApiTestBase {
             assertFalse(a.isMissingNode(),name);
             assertEquals(keys(e.path("properties")),keys(a.path("properties")),name);
             assertEquals(required(e),required(a),name);
+            for (String key : List.of("oneOf","enum","format","items","pattern"))
+                assertEquals(e.path(key),a.path(key),name+"."+key);
+            for (String key : keys(e.path("properties")))
+                assertEquals(e.path("properties").path(key),a.path("properties").path(key),name+"."+key);
         }
     }
 }

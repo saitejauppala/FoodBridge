@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Only inserts a new, fixed synthetic dataset. Never reviews existing applications. */
 @Component
-@Profile("local & demo")
+@Profile({"local & demo & !render", "render & cloud-demo & !local & !test"})
 @Order(1)
 class DemoFixture implements ApplicationRunner {
     private final Accounts accounts;
@@ -27,7 +27,9 @@ class DemoFixture implements ApplicationRunner {
 
     DemoFixture(Accounts accounts, AccessService access, Listings listings, Clock clock,
                 @Value("${DEMO_PASSWORD}") String password,
+                @Value("${foodbridge.reviewer-password}") String reviewerPassword,
                 @Value("${foodbridge.reviewer-email}") String reviewer) {
+        if (password.equals(reviewerPassword)) throw new IllegalStateException("Use a separate demo password.");
         this.accounts = accounts;
         this.access = access;
         this.listings = listings;

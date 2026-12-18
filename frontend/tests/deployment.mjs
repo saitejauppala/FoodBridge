@@ -41,9 +41,10 @@ try {
   page.on("response", (r) => {
     const type = r.request().resourceType();
     if (["script", "stylesheet", "font"].includes(type)) {
+      if (r.status() === 304) return;
       if (!r.ok() || r.headers()["content-type"]?.includes("text/html"))
-        errors.push(type);
-      assets.add(type);
+        errors.push(type + " HTTP " + r.status());
+      else assets.add(type);
     }
   });
   for (const path of ["/", ...paths]) {

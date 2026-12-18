@@ -18,6 +18,11 @@ public class FoodBridge {
     }
 
     @Bean
+    java.security.SecureRandom pickupRandom() {
+        return new java.security.SecureRandom();
+    }
+
+    @Bean
     Clock clock() {
         return Clock.tick(Clock.systemUTC(), ChronoUnit.MICROS.getDuration());
     }

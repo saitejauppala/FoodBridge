@@ -1,0 +1,57 @@
+services:
+  - type: web
+    name: foodbridge-backend
+    runtime: docker
+    repo: https://github.com/saitejauppala/FoodBridge
+    branch: main
+    autoDeployTrigger: commit
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - backend/**
+        - docs/FoodBridge-OpenAPI.yaml
+        - Dockerfile
+        - .dockerignore
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: render,cloud-demo
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: UI_ORIGINS
+        sync: false
+      - key: JWT_KEY
+        generateValue: true
+      - key: PICKUP_KEY
+        generateValue: true
+      - key: REVIEWER_EMAIL
+        value: reviewer@example.test
+      - key: REVIEWER_PASSWORD
+        generateValue: true
+      - key: DEMO_PASSWORD
+        generateValue: true
+  - type: web
+    name: foodbridge-frontend
+    runtime: static
+    repo: https://github.com/saitejauppala/FoodBridge
+    branch: main
+    autoDeployTrigger: commit
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
