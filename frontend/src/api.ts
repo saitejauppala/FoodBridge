@@ -91,6 +91,8 @@ export function client(
       .then((r) => r.data);
   const patch = <T>(path: string, data?: unknown) =>
     http.patch<T>(path, data).then((r) => r.data);
+  const put = <T>(path: string, data: unknown) =>
+    http.put<T>(path, data).then((r) => r.data);
   const lot = (id: number) => "/listings/" + id;
   const book = (id: number) => "/reservations/" + id;
   const pickup = (id: number) => "/pickups/" + id;
@@ -109,6 +111,14 @@ export function client(
       post<S["Organization"]>("/review/organizations/" + id + "/decision", v),
     inventory: (q: Query, s: AbortSignal) =>
       get<S["OwnListingPage"]>("/me/listings", q, s),
+    templates: (s?: AbortSignal) =>
+      get<S["DonationTemplate"][]>("/me/templates", undefined, s),
+    createTemplate: (v: S["TemplateInput"]) =>
+      post<S["DonationTemplate"]>("/me/templates", v),
+    updateTemplate: (id: number, v: S["TemplateInput"]) =>
+      put<S["DonationTemplate"]>("/me/templates/" + id, v),
+    deleteTemplate: (id: number) =>
+      http.delete("/me/templates/" + id).then(() => undefined),
     discover: (q: Query, s: AbortSignal) =>
       get<S["OfferPage"]>("/listings", q, s),
     listing: (id: number) => get<S["ListingDetail"]>(lot(id)),

@@ -38,8 +38,12 @@ import { BookingRow } from "./register";
 
 export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
   const { api, user } = useDesk(),
-    nav = useNavigate();
-  const [u, set] = useState(lot?.unit || "KG");
+    nav = useNavigate(),
+    location = useLocation();
+  const seed = !lot
+    ? (location.state as { template?: S["DonationTemplate"] } | null)?.template
+    : undefined;
+  const [u, set] = useState(lot?.unit || seed?.unit || "KG");
   type DateField = "preparedAt" | "deadline" | "bestBefore";
   function initial(field: DateField) {
     const t = lot?.[field];
@@ -55,7 +59,11 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
       ? ["UNKNOWN", "NONE_DECLARED"].includes(lot.allergens[0])
         ? lot.allergens[0]
         : "SPECIFIC"
-      : "",
+      : seed
+        ? ["UNKNOWN", "NONE_DECLARED"].includes(seed.allergens[0])
+          ? seed.allergens[0]
+          : "SPECIFIC"
+        : "",
   );
   const [latest, compare] = useState<Lot>(),
     [uncertain, block] = useState(false);
@@ -124,6 +132,12 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
         title={lot ? "Edit listing" : "New listing"}
         sub="Review a complete draft before publication."
       />
+      {seed && (
+        <Alert severity="info">
+          Review the food and quantity, then enter a fresh preparation date and
+          pickup deadline. A template never publishes a listing.
+        </Alert>
+      )}
       <form
         className="stack editor"
         onSubmit={(e) => {
@@ -139,7 +153,7 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
               name="name"
               required
               maxLength={120}
-              defaultValue={lot?.name}
+              defaultValue={lot?.name || seed?.name}
             />
             <Select
               name="category"
@@ -147,7 +161,7 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
               options={categories}
               empty="Choose category"
               required
-              defaultValue={lot?.category}
+              defaultValue={lot?.category || seed?.category}
             />
           </div>
           <div className="pair">
@@ -156,7 +170,7 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
               name="quantity"
               required
               inputMode="decimal"
-              defaultValue={lot?.quantity}
+              defaultValue={lot?.quantity ?? seed?.quantity}
             />
             <Select
               title="Unit"
@@ -198,9 +212,9 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
         <section className="paper stack">
           <h2>Storage and allergens</h2>
           <Note
-            title="Storage instructions"
-            name="storage"
-            defaultValue={lot?.storage}
+          title="Storage instructions"
+          name="storage"
+          defaultValue={lot?.storage || seed?.storage}
           />
           <fieldset>
             <legend>Allergen declaration</legend>
@@ -224,7 +238,9 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
                       type="checkbox"
                       name="specific"
                       value={v}
-                      defaultChecked={lot?.allergens.some((a) => a === v)}
+                      defaultChecked={(lot?.allergens || seed?.allergens || []).some(
+                        (a) => a === v,
+                      )}
                     />
                     {label(v)}
                   </label>
@@ -240,14 +256,14 @@ export function Editor({ lot, back }: { lot?: Lot; back?: () => void }) {
             name="area"
             required
             maxLength={80}
-            defaultValue={lot?.area || user?.organization?.area}
+            defaultValue={lot?.area || seed?.area || user?.organization?.area}
           />
           <Note
             title="Exact pickup address"
             name="address"
             minLength={5}
             maxLength={300}
-            defaultValue={lot?.address}
+            defaultValue={lot?.address || seed?.address}
           />
           <p>
             Recipients see the area on the offer. The address is shared only

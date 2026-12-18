@@ -266,8 +266,8 @@ async function race(d, r, w, name) {
 async function swagger() {
   const p = await browser.newPage();
   await p.goto("http://127.0.0.1:8080/swagger-ui/index.html");
-  await p.locator(".opblock").nth(25).waitFor();
-  assert.equal(await p.locator(".opblock").count(), 26);
+  await p.locator(".opblock").nth(30).waitFor();
+  assert.equal(await p.locator(".opblock").count(), 31);
   const me = p.locator("#operations-Access-getMe");
   await me.locator(".opblock-summary").click();
   await me.getByText("Try it out").click();
@@ -277,7 +277,7 @@ async function swagger() {
   );
   await me.getByText("Execute", { exact: true }).click();
   assert.equal((await response).status(), 401);
-  console.log("PASS Swagger 26 operations and /api/me");
+  console.log("PASS Swagger 31 operations and /api/me");
   await p.close();
 }
 await run(async () => {

@@ -19,6 +19,7 @@ import { Access, Brand, Review, Status } from "./access";
 import { Register } from "./register";
 import { Listing, Editor, Reserve } from "./listings";
 import { Pickup } from "./pickup";
+import Templates from "./templates";
 import "./style.css";
 const Reports = lazy(() => import("./reports"));
 const theme = createTheme({
@@ -169,6 +170,7 @@ function Workspace() {
               <NavLink to={dest}>
                 {dest === "/donor" ? "Listings" : "Find food"}
               </NavLink>
+              {dest === "/donor" && <NavLink to="/donor/templates">Templates</NavLink>}
               <NavLink to="/pickups">Pickups</NavLink>
               <NavLink to="/reports">Reports</NavLink>
             </nav>
@@ -197,6 +199,7 @@ function Workspace() {
             <Route path="/status" element={<Status />} />
             <Route path="/donor" element={<Register mode="donor" />} />
             <Route path="/donor/new" element={<Editor />} />
+            <Route path="/donor/templates" element={<Templates />} />
             <Route path="/donor/:id" element={<Listing />} />
             <Route path="/discover" element={<Register mode="discover" />} />
             <Route path="/discover/:id" element={<Reserve />} />
