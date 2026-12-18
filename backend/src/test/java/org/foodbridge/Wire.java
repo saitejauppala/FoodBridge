@@ -42,7 +42,8 @@ final class Wire {
         if (res.getStatus()==204) {
             assertFalse(response.has("content"));
             assertEquals(0,res.getContentAsByteArray().length);
-            return JSON.getNodeFactory().nullNode();
+            assertNull(res.getContentType());
+            return null;
         }
         assertTrue(response.has("content"), () -> "Undeclared status " + res.getStatus() + " on " + op.path("operationId"));
         var media = response.get("content").fieldNames().next();

@@ -167,7 +167,7 @@ async function checkRender() {
         'SELECT COUNT(*) FROM flyway_schema_history WHERE success=1; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND ENGINE="InnoDB"; SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE(); SELECT COUNT(*) FROM organization; SELECT COUNT(*) FROM account; SELECT COUNT(*) FROM food_listing; SELECT COUNT(*) FROM verification WHERE verified_at IS NOT NULL;'],base)
       const counts=query.stdout?.trim().split(/\s+/).map(Number)
       console.log('Migrations, InnoDB tables, FKs, organizations, accounts, lots, verified:',counts)
-      if(query.status!==0 || counts[0]!==5 || counts[1]!==13 || !counts[2] ||
+      if(query.status!==0 || counts[0]!==6 || counts[1]!==14 || !counts[2] ||
         counts.slice(3).join(',')!=='5,6,4,2') throw Error('Unexpected database state')
     } finally {
       if(app.exitCode===null) app.kill()

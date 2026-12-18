@@ -1,0 +1,22 @@
+CREATE TABLE donation_template (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    donor_id BIGINT NOT NULL,
+    template_name VARCHAR(120) COLLATE utf8mb4_0900_as_ci NOT NULL,
+    name VARCHAR(120) COLLATE utf8mb4_0900_as_ci NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    category VARCHAR(12) NOT NULL,
+    quantity DECIMAL(12,3) NOT NULL,
+    unit VARCHAR(5) NOT NULL,
+    storage VARCHAR(500) NOT NULL,
+    allergens VARCHAR(160) NOT NULL,
+    area VARCHAR(80) COLLATE utf8mb4_0900_as_ci NOT NULL,
+    address VARCHAR(300) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    FOREIGN KEY (donor_id) REFERENCES organization(id),
+    CHECK (quantity > 0),
+    CHECK (unit IN ('KG','PIECE')),
+    CHECK (unit='KG' OR MOD(quantity,1)=0),
+    CHECK (category IN ('PREPARED','PRODUCE','BAKERY','PACKAGED','OTHER')),
+    INDEX owned_templates (donor_id,updated_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
