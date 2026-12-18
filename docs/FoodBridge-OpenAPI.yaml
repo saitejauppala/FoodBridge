@@ -10,6 +10,7 @@ tags:
 - name: Access
 - name: Review
 - name: Listings
+- name: Donation Templates
 - name: Reservations
 - name: Handover
 - name: Inbox
@@ -396,6 +397,154 @@ paths:
           allOf:
           - $ref: '#/components/schemas/PageSize'
           default: 10
+  /me/templates:
+    post:
+      operationId: createTemplate
+      tags:
+      - Donation Templates
+      summary: Create Donation Template
+      description: Approved donor. Save reusable listing details without preparation or pickup timestamps.
+      x-access: Donor
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationTemplate'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+    get:
+      operationId: listTemplates
+      tags:
+      - Donation Templates
+      summary: List Donation Templates
+      description: Approved donor. Return only templates owned by the authenticated donor.
+      x-access: Donor
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DonationTemplate'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /me/templates/{id}:
+    get:
+      operationId: getTemplate
+      tags:
+      - Donation Templates
+      summary: Get Owned Donation Template
+      description: Approved donor. Other donors' templates are not discoverable.
+      x-access: Donor
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationTemplate'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: updateTemplate
+      tags:
+      - Donation Templates
+      summary: Update Donation Template
+      description: Approved owner may replace reusable details. No deadline is stored.
+      x-access: Donor
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationTemplate'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+    delete:
+      operationId: deleteTemplate
+      tags:
+      - Donation Templates
+      summary: Delete Donation Template
+      description: Approved owner may delete their template.
+      x-access: Donor
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
   /listings/{id}:
     patch:
       operationId: editListing
@@ -1930,6 +2079,85 @@ components:
       - allergens
       - area
       - address
+    TemplateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        templateName:
+          $ref: '#/components/schemas/Name'
+        name:
+          $ref: '#/components/schemas/Name'
+        description:
+          $ref: '#/components/schemas/Note'
+        category:
+          $ref: '#/components/schemas/Category'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        address:
+          $ref: '#/components/schemas/Address'
+      required:
+      - templateName
+      - name
+      - description
+      - category
+      - quantity
+      - unit
+      - storage
+      - allergens
+      - area
+      - address
+    DonationTemplate:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        templateName:
+          $ref: '#/components/schemas/Name'
+        name:
+          $ref: '#/components/schemas/Name'
+        description:
+          $ref: '#/components/schemas/Note'
+        category:
+          $ref: '#/components/schemas/Category'
+        quantity:
+          $ref: '#/components/schemas/Qty'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        storage:
+          $ref: '#/components/schemas/Note'
+        allergens:
+          $ref: '#/components/schemas/Allergens'
+        area:
+          $ref: '#/components/schemas/Area'
+        address:
+          $ref: '#/components/schemas/Address'
+        createdAt:
+          $ref: '#/components/schemas/Time'
+        updatedAt:
+          $ref: '#/components/schemas/Time'
+      required:
+      - id
+      - templateName
+      - name
+      - description
+      - category
+      - quantity
+      - unit
+      - storage
+      - allergens
+      - area
+      - address
+      - createdAt
+      - updatedAt
     ListingPatch:
       type: object
       additionalProperties: false

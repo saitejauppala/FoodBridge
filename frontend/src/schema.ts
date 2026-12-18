@@ -168,6 +168,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Donation Templates
+         * @description Approved donor. Return only templates owned by the authenticated donor.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        /**
+         * Create Donation Template
+         * @description Approved donor. Save reusable listing details without preparation or pickup timestamps.
+         */
+        post: operations["createTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Owned Donation Template
+         * @description Approved donor. Other donors' templates are not discoverable.
+         */
+        get: operations["getTemplate"];
+        /**
+         * Update Donation Template
+         * @description Approved owner may replace reusable details. No deadline is stored.
+         */
+        put: operations["updateTemplate"];
+        post?: never;
+        /**
+         * Delete Donation Template
+         * @description Approved owner may delete their template.
+         */
+        delete: operations["deleteTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/listings/{id}": {
         parameters: {
             query?: never;
@@ -790,6 +842,33 @@ export interface components {
             allergens: components["schemas"]["Allergens"];
             area: components["schemas"]["Area"];
             address: components["schemas"]["Address"];
+        };
+        TemplateInput: {
+            templateName: components["schemas"]["Name"];
+            name: components["schemas"]["Name"];
+            description: components["schemas"]["Note"];
+            category: components["schemas"]["Category"];
+            quantity: components["schemas"]["Qty"];
+            unit: components["schemas"]["Unit"];
+            storage: components["schemas"]["Note"];
+            allergens: components["schemas"]["Allergens"];
+            area: components["schemas"]["Area"];
+            address: components["schemas"]["Address"];
+        };
+        DonationTemplate: {
+            id: components["schemas"]["Id"];
+            templateName: components["schemas"]["Name"];
+            name: components["schemas"]["Name"];
+            description: components["schemas"]["Note"];
+            category: components["schemas"]["Category"];
+            quantity: components["schemas"]["Qty"];
+            unit: components["schemas"]["Unit"];
+            storage: components["schemas"]["Note"];
+            allergens: components["schemas"]["Allergens"];
+            area: components["schemas"]["Area"];
+            address: components["schemas"]["Address"];
+            createdAt: components["schemas"]["Time"];
+            updatedAt: components["schemas"]["Time"];
         };
         ListingPatch: {
             version: components["schemas"]["VersionNo"];
@@ -1420,6 +1499,142 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             422: components["responses"]["Error422"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationTemplate"][];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    createTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationTemplate"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            422: components["responses"]["Error422"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationTemplate"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    updateTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationTemplate"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            422: components["responses"]["Error422"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    deleteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             500: components["responses"]["Error500"];
         };
     };

@@ -23,6 +23,8 @@ From frontend run `npm run lint`, `npm run typecheck`, `npm test` and `npm run b
 
 With Chrome installed, both servers running and a disposable fixture, run `npm run browser`, then `node tests/views.mjs` and `node tests/boundaries.mjs`. They create synthetic transactions, capture views and exercise lost responses, concurrency, focus, validation and zoom. Run once per fresh fixture for predictable history. Use a separate fresh rehearsal for Postman. Do not upload the environment or run these scripts against shared data.
 
+Approved donors can save recurring food details from **Templates** in the donor dashboard. A template includes donor reference notes and reusable listing fields, but never stores preparation, best-before, or pickup timestamps. **Use template** opens the normal listing editor with a fresh, unpublished draft workflow; review the quantity and food details and enter current dates before saving.
+
 ## Prerequisites
 
 Use JDK 21, the included Apache Maven Wrapper, and access to Maven Central or a populated Maven cache. The POM pins [Spring Boot 3.5.16](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/) and [springdoc 2.8.17](https://central.sonatype.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui/2.8.17). This is a local demonstration with synthetic data. The Spring Boot 3.5 community release line has ended.

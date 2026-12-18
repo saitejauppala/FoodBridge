@@ -122,7 +122,7 @@ abstract class ApiTestBase {
         boolean unchanged=expected>=400 && !method.equals("GET");
         String before=unchanged?snapshot():null;
         Result r=request(method,uri,token,input,key);
-        assertEquals(expected,r.status,method+" "+uri+" "+r.body.path("code").asText());
+        assertEquals(expected,r.status,method+" "+uri+" "+(r.body==null ? "" : r.body.path("code").asText()));
         if(unchanged) assertEquals(before,snapshot(),method+" "+uri);
         if(expected==200 && (uri.endsWith("/code") || uri.endsWith("/login"))) assertTrue(r.cache.contains("no-store"));
         return r.body;

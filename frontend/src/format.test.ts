@@ -3,6 +3,7 @@ import {
   amount,
   allowed,
   changes,
+  donationTemplate,
   interval,
   qty,
   proposed,
@@ -27,6 +28,32 @@ describe("quantities", () => {
     expect(amount("999999999.999", "KG")).toBe(999999999.999);
     expect(() => amount("0.5", "PIECE")).toThrow();
     expect(() => amount("4", "PIECE", 3)).toThrow();
+  });
+  it("keeps template-only details out of date-bound listing fields", () => {
+    const input = donationTemplate(
+      {
+        templateName: "Morning bakery",
+        name: "Sourdough",
+        description: "Daily bread surplus",
+        category: "BAKERY",
+        storage: "Keep chilled",
+        area: "Central",
+        address: "11 Demo Place",
+      },
+      amount("5", "KG"),
+      "KG",
+      ["WHEAT"],
+    );
+    expect(input).toMatchObject({
+      templateName: "Morning bakery",
+      name: "Sourdough",
+      description: "Daily bread surplus",
+      quantity: 5,
+      allergens: ["WHEAT"],
+    });
+    expect(input).not.toHaveProperty("deadline");
+    expect(input).not.toHaveProperty("preparedAt");
+    expect(input).not.toHaveProperty("bestBefore");
   });
 });
 it("keeps passwords intact and applies both bounds", () => {

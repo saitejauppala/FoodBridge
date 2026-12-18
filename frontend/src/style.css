@@ -354,6 +354,28 @@ legend + small {
 .filters {
   padding: 20px 24px;
 }
+.templateTools {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+.templateTools label {
+  flex: 1;
+  max-width: 520px;
+}
+.templateGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.templateDetails {
+  display: grid;
+  gap: 12px;
+}
+.templateDetails dd {
+  margin-top: 2px;
+}
 .line {
   align-items: flex-end;
 }
