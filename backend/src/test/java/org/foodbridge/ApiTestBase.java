@@ -104,7 +104,7 @@ abstract class ApiTestBase {
     // Digest all persistent columns for rejected writes, including notices, history and immutable replays.
     String snapshot() throws Exception {
         var digest=MessageDigest.getInstance("SHA-256");
-        for (String table : List.of("organization","account","food_listing","reservation","pickup","verification",
+        for (String table : List.of("organization","account","food_listing","donation_template","reservation","pickup","verification",
                                      "correction","activity","notification","reservation_request","handover_feedback")) {
             db.query("SELECT * FROM "+table+" ORDER BY id",(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
                 for(int column=1;column<=rs.getMetaData().getColumnCount();column++) {
@@ -121,7 +121,7 @@ abstract class ApiTestBase {
         boolean unchanged=expected>=400 && !method.equals("GET");
         String before=unchanged?snapshot():null;
         Result r=request(method,uri,token,input,key);
-        assertEquals(expected,r.status,method+" "+uri+" "+r.body.path("code").asText());
+        assertEquals(expected,r.status,method+" "+uri+" "+(r.body==null ? "" : r.body.path("code").asText()));
         if(unchanged) assertEquals(before,snapshot(),method+" "+uri);
         if(expected==200 && (uri.endsWith("/code") || uri.endsWith("/login"))) assertTrue(r.cache.contains("no-store"));
         return r.body;

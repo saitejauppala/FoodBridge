@@ -122,6 +122,25 @@ export function changes(
     ...(old.bestBefore && !data.bestBefore ? { bestBefore: null } : {}),
   };
 }
+export function donationTemplate(
+  v: Record<string, string>,
+  quantity: number,
+  unit: S["Unit"],
+  declared: string[],
+): S["TemplateInput"] {
+  return {
+    templateName: v.templateName.trim(),
+    name: v.name.trim(),
+    description: v.description.trim(),
+    category: v.category as S["Category"],
+    quantity,
+    unit,
+    storage: v.storage.trim(),
+    allergens: declared as S["Allergens"],
+    area: v.area.trim(),
+    address: v.address.trim(),
+  };
+}
 export function home(a: S["Account"]) {
   return a.role === "REVIEWER"
     ? "/review"
@@ -135,11 +154,12 @@ export function allowed(a: S["Account"], path: string) {
   const dest = home(a);
   if (dest === path) return true;
   const id = path.split("/")[2];
-  if (id && id !== "new" && !Number.isSafeInteger(Number(id))) return false;
+  if (id && !["new", "templates"].includes(id) && !Number.isSafeInteger(Number(id))) return false;
   if (dest !== "/donor" && dest !== "/discover") return false;
   return (
     /^\/(pickups(\/[1-9]\d*)?|reports|feedback)$/.test(path) ||
     (dest === "/donor" && /^\/disputes(\/[1-9]\d*)?$/.test(path)) ||
+    (path === "/donor/templates" && dest === "/donor") ||
     (path === dest + "/new" && dest === "/donor") ||
     (path.startsWith(dest + "/") &&
       /^[1-9]\d*$/.test(path.slice(dest.length + 1)))

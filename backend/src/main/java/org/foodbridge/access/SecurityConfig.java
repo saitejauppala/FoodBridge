@@ -80,7 +80,7 @@ class SecurityConfig {
             throw new IllegalStateException("Set UI_ORIGINS to the exact HTTPS site origin.");
         cors.setAllowedHeaders(List.of("Authorization","Content-Type","Accept","Idempotency-Key"));
         cors.setExposedHeaders(List.of("Retry-After","Content-Disposition","X-Trace-Id"));
-        cors.setAllowedMethods(List.of("GET","POST","PATCH","OPTIONS"));
+        cors.setAllowedMethods(List.of("GET","POST","PATCH","PUT","DELETE","OPTIONS"));
         var paths = PathPatternRequestMatcher.withDefaults();
         var publicDocs = new OrRequestMatcher(
             paths.matcher(HttpMethod.GET,"/v3/api-docs"),
