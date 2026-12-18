@@ -20,6 +20,8 @@ import { Register } from "./register";
 import { Listing, Editor, Reserve } from "./listings";
 import { Pickup } from "./pickup";
 import Templates from "./templates";
+import { FeedbackPage } from "./feedback";
+import { Disputes } from "./disputes";
 import "./style.css";
 const Reports = lazy(() => import("./reports"));
 const theme = createTheme({
@@ -70,12 +72,12 @@ function Inbox() {
     <>
       <button
         className="inbox inline"
-        aria-label={"Inbox · " + (list.value?.unreadCount ?? "…") + " unread"}
+        aria-label={"Inbox " + (list.value?.unreadCount ?? "…") + " unread"}
         aria-expanded={!!anchor}
         onClick={(e) => open(e.currentTarget)}
       >
         <Bell size={19} />
-        <span>Inbox</span>
+        <span>Inbox</span>{" "}
         {!!list.value?.unreadCount && <b>{list.value.unreadCount}</b>}
       </button>
       <Popover
@@ -172,6 +174,10 @@ function Workspace() {
               </NavLink>
               {dest === "/donor" && <NavLink to="/donor/templates">Templates</NavLink>}
               <NavLink to="/pickups">Pickups</NavLink>
+              <NavLink to="/feedback">Feedback</NavLink>
+              {user.role === "DONOR" && (
+                <NavLink to="/disputes">Disputes</NavLink>
+              )}
               <NavLink to="/reports">Reports</NavLink>
             </nav>
           )}
@@ -205,6 +211,9 @@ function Workspace() {
             <Route path="/discover/:id" element={<Reserve />} />
             <Route path="/pickups" element={<Register mode="pickups" />} />
             <Route path="/pickups/:id" element={<Pickup />} />
+            <Route path="/feedback" element={<FeedbackPage />} />
+            <Route path="/disputes" element={<Disputes />} />
+            <Route path="/disputes/:id" element={<Pickup />} />
             <Route path="/reports" element={<Reports />} />
           </Routes>
         </Suspense>

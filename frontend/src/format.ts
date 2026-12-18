@@ -157,7 +157,8 @@ export function allowed(a: S["Account"], path: string) {
   if (id && !["new", "templates"].includes(id) && !Number.isSafeInteger(Number(id))) return false;
   if (dest !== "/donor" && dest !== "/discover") return false;
   return (
-    /^\/(pickups(\/[1-9]\d*)?|reports)$/.test(path) ||
+    /^\/(pickups(\/[1-9]\d*)?|reports|feedback)$/.test(path) ||
+    (dest === "/donor" && /^\/disputes(\/[1-9]\d*)?$/.test(path)) ||
     (path === "/donor/templates" && dest === "/donor") ||
     (path === dest + "/new" && dest === "/donor") ||
     (path.startsWith(dest + "/") &&

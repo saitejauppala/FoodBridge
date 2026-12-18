@@ -11,11 +11,10 @@ import {
   browser,
   url,
 } from "./helpers.mjs";
-import { parseEnv } from "node:util";
-import { readFileSync } from "node:fs";
 import { parse } from "csv-parse/sync";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-const env = parseEnv(readFileSync("../.env", "utf8"));
+import { env } from "./test-env.mjs";
 const marker = Date.now().toString(36);
 const batch = " (batch " + new Date().toTimeString().slice(0, 8) + ")";
 const date = (minutes) => {
@@ -266,8 +265,8 @@ async function race(d, r, w, name) {
 async function swagger() {
   const p = await browser.newPage();
   await p.goto("http://127.0.0.1:8080/swagger-ui/index.html");
-  await p.locator(".opblock").nth(30).waitFor();
-  assert.equal(await p.locator(".opblock").count(), 31);
+  await p.locator(".opblock").nth(31).waitFor();
+  assert.equal(await p.locator(".opblock").count(), 32);
   const me = p.locator("#operations-Access-getMe");
   await me.locator(".opblock-summary").click();
   await me.getByText("Try it out").click();
@@ -277,7 +276,7 @@ async function swagger() {
   );
   await me.getByText("Execute", { exact: true }).click();
   assert.equal((await response).status(), 401);
-  console.log("PASS Swagger 31 operations and /api/me");
+  console.log("PASS Swagger 32 operations and /api/me");
   await p.close();
 }
 await run(async () => {

@@ -34,6 +34,17 @@ class ReservationController {
     @GetMapping("/reservations/{id}")
     Booking getReservation(@AuthenticationPrincipal Actor a, @PathVariable String id) { return bookings.get(a,id(id)); }
 
+    @GetMapping("/me/disputes")
+    Page<Booking> listDonorDisputes(@AuthenticationPrincipal Actor a, @RequestParam MultiValueMap<String,String> params) {
+        return bookings.disputes(a,Filters.paged(params,"status","from","to"));
+    }
+
+    @GetMapping("/reservations/{id}/corrections")
+    Page<Booking.Correction> correctionHistory(@AuthenticationPrincipal Actor a, @PathVariable String id,
+                                              @RequestParam MultiValueMap<String,String> params) {
+        return bookings.corrections(a,id(id),Filters.paged(params));
+    }
+
     @PatchMapping("/reservations/{id}/pickup-slot")
     Booking updateSlot(@AuthenticationPrincipal Actor a, @PathVariable String id, @RequestBody Reservations.Slot input) {
         return reservations.slot(a,id(id),input);

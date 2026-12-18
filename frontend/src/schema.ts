@@ -544,6 +544,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pickups/{id}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * submit Feedback
+         * @description Optional, immutable recipient experience after collection and an independent receipt (DISPUTED or VERIFIED). Not food safety certification. One feedback per handover; no quantity or report changes. Donor and recipient are derived from the handover. Overall is required; other categories may be omitted or null for Not applicable.
+         */
+        post: operations["submitFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Feedback
+         * @description Private feedback for the authenticated organization only, newest first. Optional pickupId must belong to the organization.
+         */
+        get: operations["listFeedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/feedback/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * feedback Summary
+         * @description Private donor summary across all its feedback. Overall average and distribution use overall experience. Not applicable values are excluded from category denominators. Empty averages are omitted.
+         */
+        get: operations["feedbackSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * respond To Feedback
+         * @description Record one immutable, separately attributed donor response. A second response returns 409. Recipient ratings and comments cannot be changed or removed.
+         */
+        post: operations["respondToFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list Donor Disputes
+         * @description Quantity disagreements only, including resolved disagreements. DISPUTED means unresolved; VERIFIED means resolved through mutual correction acceptance. Date filters apply to the independent receipt time when the dispute opened, from inclusive to exclusive. Existing correction actions and versions remain authoritative.
+         */
+        get: operations["listDonorDisputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reservations/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * correction History
+         * @description Immutable correction history for either participating organization, newest revision first. An accepted revision records its acceptance time.
+         */
+        get: operations["correctionHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -915,6 +1035,74 @@ export interface components {
         };
         BookingPage: {
             items: components["schemas"]["Booking"][];
+            page: components["schemas"]["Count"];
+            size: components["schemas"]["PageSize"];
+            total: components["schemas"]["Count"];
+        };
+        FeedbackInput: {
+            /** @description Omit or send null for Not applicable. */
+            foodQuality?: number | null;
+            /** @description Omit or send null for Not applicable. */
+            taste?: number | null;
+            /** @description Omit or send null for Not applicable. */
+            freshness?: number | null;
+            /** @description Omit or send null for Not applicable. */
+            packaging?: number | null;
+            /** @description Omit or send null for Not applicable. */
+            quantityAccuracy?: number | null;
+            /** @description Omit or send null for Not applicable. */
+            pickupCoordination?: number | null;
+            overall: number;
+            comments?: string | null;
+        };
+        FeedbackResponseInput: {
+            response: string;
+        };
+        Feedback: {
+            id: components["schemas"]["Id"];
+            pickupId: components["schemas"]["Id"];
+            reservationId: components["schemas"]["Id"];
+            listingId: components["schemas"]["Id"];
+            listingName: components["schemas"]["Name"];
+            donorId: components["schemas"]["Id"];
+            donorName: components["schemas"]["Name"];
+            recipientName: components["schemas"]["Name"];
+            foodQuality?: number;
+            taste?: number;
+            freshness?: number;
+            packaging?: number;
+            quantityAccuracy?: number;
+            pickupCoordination?: number;
+            overall: number;
+            comments?: string;
+            createdAt: components["schemas"]["Time"];
+            donorResponse?: string;
+            respondedAt?: components["schemas"]["Time"];
+        };
+        FeedbackPage: {
+            items: components["schemas"]["Feedback"][];
+            page: components["schemas"]["Count"];
+            size: components["schemas"]["PageSize"];
+            total: components["schemas"]["Count"];
+        };
+        RatingCount: {
+            rating: number;
+            count: components["schemas"]["Count"];
+        };
+        CategoryAverage: {
+            /** @enum {string} */
+            category: "foodQuality" | "taste" | "freshness" | "packaging" | "quantityAccuracy" | "pickupCoordination" | "overall";
+            count: components["schemas"]["Count"];
+            average?: number;
+        };
+        FeedbackSummary: {
+            total: components["schemas"]["Count"];
+            overallAverage?: number;
+            distribution: components["schemas"]["RatingCount"][];
+            categories: components["schemas"]["CategoryAverage"][];
+        };
+        CorrectionPage: {
+            items: components["schemas"]["Correction"][];
             page: components["schemas"]["Count"];
             size: components["schemas"]["PageSize"];
             total: components["schemas"]["Count"];
@@ -1967,6 +2155,201 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             422: components["responses"]["Error422"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    submitFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    listFeedback: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Count"];
+                size?: components["schemas"]["PageSize"];
+                pickupId?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    feedbackSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSummary"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    respondToFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackResponseInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    listDonorDisputes: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Count"];
+                size?: components["schemas"]["PageSize"];
+                status?: "DISPUTED" | "VERIFIED";
+                from?: components["schemas"]["Time"];
+                to?: components["schemas"]["Time"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    correctionHistory: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Count"];
+                size?: components["schemas"]["PageSize"];
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
             500: components["responses"]["Error500"];
         };
     };

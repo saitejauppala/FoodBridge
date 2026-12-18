@@ -71,7 +71,11 @@ if (mode === "--verify") {
       (n) => n.id === saved.notice && n.readAt,
     ),
   );
-  console.log("PASS verified receipts and read status after restart");
+  assert.deepEqual((await call(donor, "/me/feedback")).items, saved.feedback);
+  assert.deepEqual(await call(donor, "/me/feedback/summary"), saved.feedbackSummary);
+  assert.deepEqual(await call(donor, "/me/disputes?status=VERIFIED"), saved.resolvedDisputes);
+  assert.deepEqual(await call(north, "/reservations/" + saved.ids[1] + "/corrections"), saved.corrections);
+  console.log("PASS feedback, donor responses, summaries, resolved disputes, correction history, verified receipts and read status after restart");
   process.exit(0);
 }
 await call(null, "/me", undefined, 401);
@@ -204,6 +208,8 @@ for (const unit of ["PIECE", "KG"]) {
   }
   assert.equal(booking.status, "VERIFIED");
   assert.equal(booking.evidence.verifiedQty, 6);
+  const feedback = await call(north, pickup + "/feedback", {overall: pieces ? 2 : 4, foodQuality: 3, taste: null, comments: "Synthetic recipient experience"}, 201);
+  await call(donor, "/feedback/" + feedback.id + "/response", {response: "Thank you for the feedback."}, 201);
   console.log(
     "PASS",
     unit,
@@ -246,7 +252,11 @@ assert.ok(
     !/example\.test|password|code|address|contact|Synthetic desk/i.test(csv),
 );
 mkdirSync(".local", { recursive: true });
-writeFileSync(state, JSON.stringify({ base, ids, listing, notice: notice.id }));
+writeFileSync(state, JSON.stringify({ base, ids, listing, notice: notice.id,
+  feedback: (await call(donor, "/me/feedback")).items,
+  feedbackSummary: await call(donor, "/me/feedback/summary"),
+  resolvedDisputes: await call(donor, "/me/disputes?status=VERIFIED"),
+  corrections: await call(north, "/reservations/" + ids[1] + "/corrections") }));
 console.log(
   "PASS dispute settlement, notification, report totals, filters and CSV. Listing and bookings",
   listing,

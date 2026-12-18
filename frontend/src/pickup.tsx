@@ -22,6 +22,8 @@ import {
   useTask,
 } from "./ui";
 import { taskName } from "./register";
+import { HandoverFeedback } from "./feedback";
+import { CorrectionHistory } from "./disputes";
 
 export function Pickup() {
   const id = useId(),
@@ -42,7 +44,11 @@ export function Pickup() {
   const quantity = (n: number) => qty(n, food.unit);
   return (
     <>
-      <Back to="/pickups">Pickups</Back>
+      <Back
+        to={loc.pathname.startsWith("/disputes/") ? "/disputes" : "/pickups"}
+      >
+        {loc.pathname.startsWith("/disputes/") ? "Disputes" : "Pickups"}
+      </Back>
       <Heading
         title={food.name}
         sub={user?.role === "DONOR" ? b.recipientName : b.donorName}
@@ -131,6 +137,7 @@ export function Pickup() {
             </section>
           )}
           <FoodDetails food={food} />
+          {(b.status === "DISPUTED" || c) && <CorrectionHistory booking={b} />}
         </div>
         {result.loading ? (
           <p role="status">Checking current pickup…</p>
@@ -143,6 +150,9 @@ export function Pickup() {
           />
         )}
       </div>
+      {b.pickup && ["DISPUTED", "VERIFIED"].includes(b.status) && (
+        <HandoverFeedback booking={b} />
+      )}
     </>
   );
 }

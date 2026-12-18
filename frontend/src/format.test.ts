@@ -119,6 +119,11 @@ it("rechecks protected return destinations by decision and role", () => {
   };
   expect(home(a)).toBe("/discover");
   expect(allowed(a, "/pickups/4")).toBe(true);
+  expect(allowed(a, "/feedback")).toBe(true);
+  expect(allowed(a, "/disputes")).toBe(false);
+  expect(allowed({ ...a, role: "DONOR" }, "/disputes/4")).toBe(true);
+  expect(allowed({ ...a, role: "DONOR" }, "/disputes/0")).toBe(false);
+  expect(allowed({ ...a, organization: undefined }, "/feedback")).toBe(false);
   for (const path of [
     "//example.test",
     "/donor",

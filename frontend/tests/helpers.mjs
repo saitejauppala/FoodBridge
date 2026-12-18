@@ -1,10 +1,9 @@
 import { chromium } from "playwright-core";
-import { parseEnv } from "node:util";
-import { readFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-const env = parseEnv(readFileSync("../.env", "utf8"));
+import { env } from "./test-env.mjs";
 export const url = "http://localhost:5173";
-const dir = "../docs/evidence/screens";
+const dir = process.env.FB_SCREEN_DIR || "../docs/evidence/screens";
 mkdirSync(dir, { recursive: true });
 export const browser = await chromium.launch({
   channel: "chrome",

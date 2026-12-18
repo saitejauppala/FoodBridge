@@ -2,6 +2,8 @@
 
 FoodBridge models direct pickup between approved organizations. A donor publishes a lot. Recipients reserve portions, negotiate pickup times and record their own measurements. Agreement determines the verified quantity.
 
+Approved recipients can optionally rate their completed handover experience. Donors have private feedback and quantity-dispute workspaces. See [feedback and dispute management](docs/feedback-disputes.md) for eligibility, endpoints, migration details, screenshots and local verification.
+
 The React collection desk uses one Spring Boot API with MySQL. See the [Render runbook](docs/deployment/RENDER-DEPLOYMENT.md), [environment settings](docs/deployment/ENVIRONMENT-VARIABLES.md), [verification record](docs/deployment/VERIFICATION.md) and [mentor guide](docs/deployment/DEMO-GUIDE.md). The original [partial run](docs/evidence/backend-partial.txt) is historical.
 
 ## Quick start with installed MySQL binaries

@@ -83,7 +83,7 @@ class AccessInventoryIT extends ApiTestBase {
                 checked++;
             }
         }
-        assertEquals(29,checked);
+        assertEquals(35,checked);
     }
 
     @Test
