@@ -79,23 +79,58 @@ public class Bookings {
 
     @Transactional(readOnly=true)
     public Page<Booking> list(Actor a, Filters f) {
+        return list(a,f,false);
+    }
+
+    @Transactional(readOnly=true)
+    public Page<Booking> disputes(Actor a, Filters f) {
+        a.require("DONOR");
+        return list(a,f,true);
+    }
+
+    private Page<Booking> list(Actor a, Filters f, boolean disputes) {
         Instant now = clock.instant();
         var where = scope(a);
         Map<String,Object> args = new HashMap<>();
         args.put("org",a.org());
         args.put("now",sql(now));
+        if (disputes) {
+            where += """
+                 AND r.status IN ('DISPUTED','VERIFIED') AND EXISTS (
+                    SELECT 1 FROM pickup dp JOIN verification dv ON dv.pickup_id=dp.id
+                    WHERE dp.reservation_id=r.id AND dv.donor_qty<>dv.recipient_qty
+                """;
+            Instant from=f.has("from") ? time("from",f.get("from")) : null;
+            Instant to=f.has("to") ? time("to",f.get("to")) : null;
+            if (from!=null && to!=null && !from.isBefore(to)) throw bad("to","Choose an end after the start.");
+            if (from!=null) { where+=" AND dv.recipient_at>=:from"; args.put("from",sql(from)); }
+            if (to!=null) { where+=" AND dv.recipient_at<:to"; args.put("to",sql(to)); }
+            where+=")";
+        }
         if (f.has("listingId")) {
             where += " AND r.listing_id=:listing";
             args.put("listing",id(f.get("listingId")));
         }
         if (f.has("status")) {
             where += " AND (" + EFFECTIVE + ")=:status";
-            args.put("status",f.one("status",STATUSES));
+            args.put("status",f.one("status",disputes ? Set.of("DISPUTED","VERIFIED") : STATUSES));
         }
         long total = db.sql("SELECT COUNT(*)" + BASE + where).params(args).query(Long.class).single();
         var items = db.sql(PROJECTION + where + " ORDER BY r.updated_at DESC,r.id DESC LIMIT :size OFFSET :offset")
             .params(args).param("donor",a.donor()).param("size",f.size).param("offset",f.offset())
             .query((rs,i) -> project(a,rs,now)).list();
+        return new Page<>(items,f.page,f.size,total);
+    }
+
+    @Transactional(readOnly=true)
+    public Page<Correction> corrections(Actor a, long id, Filters f) {
+        var b=get(a,id);
+        if (b.pickup()==null) return new Page<>(List.of(),f.page,f.size,0);
+        long pickup=b.pickup().id();
+        long total=db.sql("SELECT COUNT(*) FROM correction WHERE pickup_id=?").param(pickup).query(Long.class).single();
+        var items=db.sql("SELECT * FROM correction WHERE pickup_id=? ORDER BY revision DESC LIMIT ? OFFSET ?")
+            .params(pickup,f.size,f.offset()).query((r,i)->new Correction(r.getLong("revision"),r.getString("proposed_by"),
+                r.getBigDecimal("quantity"),r.getString("reason"),instant(r,"created_at"),instant(r,"accepted_at"))).list();
         return new Page<>(items,f.page,f.size,total);
     }
 

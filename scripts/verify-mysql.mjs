@@ -28,7 +28,8 @@ const secret=()=>randomBytes(32).toString('hex')
 const pw=secret()
 const admin=secret()
 const renderCheck=process.argv.includes('--check-render')
-const demo=process.argv.includes('--rehearse') || renderCheck
+const synthetic=process.argv.includes('--rehearse-synthetic')
+const demo=process.argv.includes('--rehearse') || synthetic || renderCheck
 const database=demo?'foodbridge_demo':'foodbridge_test'
 const base={windowsHide:true,encoding:'utf8'}
 const init=spawnSync(exe('mysqld'),['--no-defaults','--initialize-insecure','--datadir='+data,'--log-error='+log],base)
@@ -61,7 +62,9 @@ const maven=(...goals)=>{
 // Keep only synthetic demo logins from the root file, never database or signing keys.
 async function rehearsal() {
   const {parseEnv}=await import('node:util')
-  const {REVIEWER_EMAIL,REVIEWER_PASSWORD,DEMO_PASSWORD}=parseEnv(readFileSync(join(root,'.env'),'utf8'))
+  const {REVIEWER_EMAIL,REVIEWER_PASSWORD,DEMO_PASSWORD}=synthetic ? {
+    REVIEWER_EMAIL:'reviewer@example.test',REVIEWER_PASSWORD:'LocalReviewerFeedback42!',DEMO_PASSWORD:'LocalDemoFeedback42!'
+  } : parseEnv(readFileSync(join(root,'.env'),'utf8'))
   if(!REVIEWER_EMAIL?.endsWith('@example.test') || REVIEWER_PASSWORD===DEMO_PASSWORD ||
       [REVIEWER_PASSWORD,DEMO_PASSWORD].some(p=>!p || [...p].length<12 || Buffer.byteLength(p)>72 || /[\r\n\\]/.test(p)))
     throw Error('Use distinct synthetic demo credentials in .env')
@@ -143,7 +146,7 @@ async function checkRender() {
         'SELECT COUNT(*) FROM flyway_schema_history WHERE success=1; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND ENGINE="InnoDB"; SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE(); SELECT COUNT(*) FROM organization; SELECT COUNT(*) FROM account; SELECT COUNT(*) FROM food_listing; SELECT COUNT(*) FROM verification WHERE verified_at IS NOT NULL;'],base)
       const counts=query.stdout?.trim().split(/\s+/).map(Number)
       console.log('Migrations, InnoDB tables, FKs, organizations, accounts, lots, verified:',counts)
-      if(query.status!==0 || counts[0]!==3 || counts[1]!==11 || !counts[2] ||
+      if(query.status!==0 || counts[0]!==4 || counts[1]!==12 || !counts[2] ||
         counts.slice(3).join(',')!=='5,6,4,2') throw Error('Unexpected database state')
     } finally {
       if(app.exitCode===null) app.kill()

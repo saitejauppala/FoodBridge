@@ -1,0 +1,38 @@
+name: Feedback and dispute checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend verification on disposable MySQL
+        working-directory: backend
+        run: |
+          sh mvnw -B -ntp verify
+          sh mvnw -B -ntp -Dtest=ContractCheck test
+      - name: Frontend and generated contract
+        working-directory: frontend
+        run: |
+          npm ci
+          npx openapi-typescript ../docs/FoodBridge-OpenAPI.yaml -o src/schema.ts
+          git diff --exit-code -- src/schema.ts
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build

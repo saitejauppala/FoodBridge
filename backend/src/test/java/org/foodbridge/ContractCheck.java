@@ -102,7 +102,7 @@ class ContractCheck extends ApiTestBase {
                     media(expected,actual,e.get("responses").get(status),a.get("responses").get(status));
             }
         }
-        assertEquals(26,count);
+        assertEquals(32,count);
         for(String name:keys(expected.at("/components/schemas"))) {
             var e=expected.at("/components/schemas/"+name);
             var a=actual.at("/components/schemas/"+name);
