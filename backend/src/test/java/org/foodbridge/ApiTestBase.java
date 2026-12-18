@@ -104,9 +104,8 @@ abstract class ApiTestBase {
     // Digest all persistent columns for rejected writes, including notices, history and immutable replays.
     String snapshot() throws Exception {
         var digest=MessageDigest.getInstance("SHA-256");
-        for (String table : List.of("organization","account","food_listing","reservation","pickup","verification",
-                                     "donation_template","correction","activity","notification","reservation_request",
-                                     "handover_feedback","persistent_login_session")) {
+        for (String table : List.of("organization","account","food_listing","donation_template","reservation","pickup","verification",
+                                     "correction","activity","notification","reservation_request","handover_feedback")) {
             db.query("SELECT * FROM "+table+" ORDER BY id",(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
                 for(int column=1;column<=rs.getMetaData().getColumnCount();column++) {
                     byte[] value=rs.getBytes(column);

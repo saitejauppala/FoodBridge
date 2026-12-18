@@ -1,4 +1,4 @@
-import axios, { type InternalAxiosRequestConfig } from "axios";
+import axios from "axios";
 import type { components } from "./schema";
 export type S = components["schemas"];
 export type Account = S["Account"];
@@ -49,15 +49,10 @@ export function problem(e: unknown) {
   }
   return new Issue("Unable to complete this request. Please try again.");
 }
-function statusOf(e: unknown) {
-  if (e instanceof Issue) return e.status;
-  return axios.isAxiosError(e) ? e.response?.status : undefined;
-}
 export function client(
-  getSession: () => S["Session"] | undefined,
-  updateSession: (session: S["Session"]) => void,
+  session: S["Session"] | undefined,
   expire: () => void,
-  getSignal: () => AbortSignal,
+  signal: AbortSignal,
 ) {
   const base = new URL(import.meta.env.VITE_API_URL || "/api", location.origin);
   if (
@@ -73,102 +68,20 @@ export function client(
     baseURL: base.href,
     allowAbsoluteUrls: false,
     timeout: 90000,
-    withCredentials: true,
-  });
-  let refreshing: Promise<S["Session"]> | undefined;
-  const postRefresh = async () => {
-    try {
-      return (await http.post<S["Session"]>("/auth/refresh")).data;
-    } catch (e) {
-      if (statusOf(e) !== 409) throw e;
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      return (await http.post<S["Session"]>("/auth/refresh")).data;
-    }
-  };
-  const refresh = () => {
-    if (!refreshing) {
-      const request =
-        typeof navigator !== "undefined" && navigator.locks
-          ? new Promise<S["Session"]>((resolve, reject) => {
-              void navigator.locks
-                .request("foodbridge-refresh-session", async () => {
-                  try {
-                    resolve(await postRefresh());
-                  } catch (e) {
-                    reject(e);
-                  }
-                })
-                .catch(reject);
-            })
-          : postRefresh();
-      refreshing = request;
-      void request.then(
-        () => {
-          if (refreshing === request) refreshing = undefined;
-        },
-        () => {
-          if (refreshing === request) refreshing = undefined;
-        },
-      );
-    }
-    const request = refreshing;
-    if (!request) throw new Issue("Unable to refresh your session.");
-    return request.then((session) => {
-      updateSession(session);
-      return session;
-    });
-  };
-  http.interceptors.request.use((config) => {
-    if (!config.signal) config.signal = getSignal();
-    if (config.url?.startsWith("/auth/")) {
-      config.headers.delete("Authorization");
-    } else {
-      const session = getSession();
-      if (session)
-        config.headers.set("Authorization", "Bearer " + session.accessToken);
-      else config.headers.delete("Authorization");
-    }
-    return config;
+    signal,
+    headers: session ? { Authorization: "Bearer " + session.accessToken } : {},
   });
   http.interceptors.response.use(
     (r) => r,
-    async (e) => {
-      const config = e.config as
-        | (InternalAxiosRequestConfig & { sessionRetried?: boolean })
-        | undefined;
-      if (
-        axios.isAxiosError(e) &&
-        e.response?.status === 401 &&
-        config &&
-        !config.sessionRetried &&
-        !config.url?.startsWith("/auth/") &&
-        getSession()
-      ) {
-        config.sessionRetried = true;
-        try {
-          const session = await refresh();
-          config.headers.set("Authorization", "Bearer " + session.accessToken);
-          return await http.request(config);
-        } catch (refreshError) {
-          if (statusOf(refreshError) === 401) expire();
-          throw problem(refreshError);
-        }
-      }
-      if (
-        axios.isAxiosError(e) &&
-        e.response?.status === 401 &&
-        config?.sessionRetried
-      )
-        expire();
+    (e) => {
+      if (!signal.aborted && session && e.response?.status === 401) expire();
       throw problem(e);
     },
   );
   const get = <T>(path: string, q?: Query, search?: AbortSignal) =>
     http
       .get<T>(path, {
-        signal: search
-          ? AbortSignal.any([search, getSignal()])
-          : getSignal(),
+        signal: search ? AbortSignal.any([search, signal]) : signal,
         params: params(q || {}),
       })
       .then((r) => r.data);
@@ -185,29 +98,8 @@ export function client(
   const pickup = (id: number) => "/pickups/" + id;
   return {
     login: (v: S["Credentials"]) => post<S["Session"]>("/auth/login", v),
-    restore: () => refresh(),
-    renew: () =>
-      refresh().catch((e: unknown) => {
-        if (statusOf(e) === 401) expire();
-        throw problem(e);
-      }),
-    logoutSession: () =>
-      axios.post<void>(
-        new URL(
-          "auth/logout",
-          base.href.endsWith("/") ? base.href : base.href + "/",
-        ).href,
-        undefined,
-        {
-          timeout: 15000,
-          withCredentials: true,
-          allowAbsoluteUrls: false,
-        },
-      ),
     register: async (v: S["Registration"]) => {
-      const r = await http.post<Account>("/auth/register", v, {
-        signal: getSignal(),
-      });
+      const r = await http.post<Account>("/auth/register", v);
       if (r.status !== 201)
         throw new Issue("Check your application before continuing.");
       return r.data;
@@ -274,14 +166,13 @@ export function client(
       // Keep Axios JSON decoding available for Problem responses on this route.
       const r = await http.get<string>("/reports/impact.csv", {
         params: params(q),
-        signal: getSignal(),
       });
       if (
         typeof r.data !== "string" ||
         !/^text\/csv\b/i.test(String(r.headers["content-type"]))
       )
         throw new Issue("Download unavailable. Retry the CSV export.");
-      if (getSignal().aborted) return;
+      if (signal.aborted) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([r.data], { type: "text/csv;charset=utf-8" }),
