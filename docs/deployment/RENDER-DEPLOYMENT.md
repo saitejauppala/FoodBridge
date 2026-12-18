@@ -36,7 +36,7 @@ Run `render login` in a browser only when authentication is missing. The local v
 
 1. Confirm an isolated empty MySQL 8 schema and approved provider. Check version, TLS certificate, InnoDB, utf8mb4, foreign_key_checks, time zone, transaction support and quotas. Grant the dedicated user schema-local SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX and REFERENCES as needed by Flyway and the app. Keep credentials in [service settings](ENVIRONMENT-VARIABLES.md).
 2. Reuse Blueprint `exs-dcibm6mgekts73eft050`. The initial plan uses adoption for the existing site and creation for the missing API. Blueprint auto-sync is off. Inspect the plan for unrelated changes and charges. Unapproved plans expire after 24 hours. Refresh with `render blueprints plan exs-dcibm6mgekts73eft050` before entering values, because replanning replaces the pending input file. Do not create duplicate services.
-3. Provide DB_URL, DB_USER, DB_PASSWORD and UI_ORIGINS through the CLI's private manual-values input. Prefer a JSON array piped from a secret manager to `render blueprints approve exs-dcibm6mgekts73eft050 --manual-env-vars-file - --confirm`. Each object uses serviceType, serviceName, key and value from the plan. Do not approve empty fields. Render generates the four independent secrets once. Never enable local profiles or upload local data.
+3. Provide DB_URL, DB_USER, DB_PASSWORD and UI_ORIGINS through the CLI's private manual-values input. Prefer a JSON array piped from a secret manager to `render blueprints approve exs-dcibm6mgekts73eft050 --manual-env-vars-file - --confirm`. Each object uses serviceType, serviceName, key and value from the plan. Do not approve empty fields. Render generates the four independent secrets once. Never enable local profiles or upload local data. CLI 2.45.0 omits Blueprints awaiting their first approval from `render blueprints list`. Use the known ID to plan again. Verify exactly one CreateService for foodbridge-backend and CaptureService for foodbridge-frontend on the first sync.
 4. Inspect services, deployment status and sanitized logs. Verify Flyway V1 through V3, Hibernate validation, reviewer and fixture startup, then GET /health on the assigned URL. Use a secure provider session to check the queries below. Use approved private connectivity for database work.
 5. Set VITE_API_URL on the existing static site via the [single-variable API](https://api-docs.render.com/reference/update-env-var) or Environment settings. Rebuild once. Confirm the exact approved origin and preflight methods. Review the [rewrite](https://render.com/docs/redirects-rewrites) before testing direct links.
 
@@ -50,6 +50,12 @@ SELECT COUNT(*) FROM verification WHERE verified_at IS NOT NULL;
 ```
 
 Expect ten business tables plus Flyway history, 22 foreign keys at V3 and successful migrations 1–3. Before additional registrations the fixture creates three approved organizations and one pending. Keep applied migrations immutable. Add forward-compatible versioned SQL. Investigate checksum failures against the actual deployed Git revision. Never clean a working schema.
+
+## Evaluating a zero-cost database
+
+[Seemi Cloud's MySQL 8 development tier](https://cloud.seemi.net/products/mysql) advertises a free base instance with 10 GB of persistent SSD and native MySQL TLS. Availability, region, network controls and billing must be checked in the authorized account. Select only a zero-cost configuration. Additional storage or backup capacity can incur charges. Verify the firewall supports Render's regional outbound ranges before opening access. Use the assigned DNS hostname and port. Do not expose an unrestricted listener.
+
+For that provider, verify the [CA bundle and fingerprints](https://cloud.seemi.net/pki/) before using the root in a dedicated JDBC trust store. Scope trust to the database connection. Require `sslMode=VERIFY_IDENTITY`, supply the provider's trust store to Connector/J, and test a new connection before changing any live settings. A verified download alone does not prove server identity or database availability.
 
 ## Updates and recovery
 

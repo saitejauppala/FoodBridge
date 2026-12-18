@@ -9,6 +9,14 @@
 | Frontend | [Public login](https://foodbridge-frontend-jssf.onrender.com/login), service `srv-dcibds6gekts73eep67g`, deployment `dep-dcibnscipgvc738hlokg` live at 63604596356eb3b320dc08efbc94a692ff8249eb. GitHub clone and CLI promotion worked. Automatic deploy is configured but the second push produced no automatic deployment event. Confirm GitHub app access before relying on it. |
 | Backend and database | No assigned backend URL, health URL, service ID or authorized persistent MySQL provider. Singapore is planned. No paid infrastructure was created. |
 
+## Resumed deployment check
+
+On 18 December 2026 the CLI authenticated to the same workspace and revalidated render.yaml. [Refreshed plan](https://dashboard.render.com/blueprint/exs-dcibm6mgekts73eft050/sync/exe-dcic2f5bedkc73eb6m50) at [69a195d](https://github.com/saitejauppala/FoodBridge/commit/69a195de590eef0fb21a133c6bea91ca95e6b80f) proposed one free Docker backend in Singapore, adoption of the existing site and a publish-path update. The pending local input for UI_ORIGINS matched the live site. DB_URL, DB_USER and DB_PASSWORD were unpopulated. The workspace had no environment groups, no FoodBridge API and no MySQL service. No sync was approved.
+
+The static site still had NODE_VERSION only, with the existing rewrite intact. GET /login returned HTTP 200. The `--guarded` Chrome test confirmed the setup notice and disabled login and registration submission. All ten anonymous entry paths passed the six-width checks. No credentials were submitted to the public site.
+
+The separate `--roles` check used a new local production bundle with a local proxy and disposable MySQL. Donor, recipient and reviewer logins reached /donor, /discover and /review respectively, and all three signed out. The packaged render,cloud-demo rehearsal separately passed both handovers, dispute resolution, reports, CSV and restart persistence. Both database inspections returned three successful migrations, eleven InnoDB tables, twenty-two foreign keys and two verified receipts. No cloud database or live authenticated results are implied.
+
 ## Public HTTPS observations
 
 Chrome and the HTTP client received 200. The title, JavaScript, CSS and bridge SVG loaded. The UI uses system fonts. Chrome reused assets after successful 304 cache validation. The Render API returned the /* to /index.html rewrite. Direct loads passed for /, /login, /register, /status, /review, /donor, /donor/new, /discover, /pickups and /reports. Anonymous protected visits redirected to login, which reloaded successfully. Login and registration had visible submit controls and no horizontal overflow at 360, 390, 768, 1024, 1440 and 1920 pixels. The deployment guard blocked submission as intended.
@@ -25,6 +33,8 @@ Live API calls, CORS, authenticated layouts, dynamic routes with real IDs, role 
 - Local headless Chrome against the production Vite bundle and disposable local API passed the browser, views, boundaries and separate approval scripts. These covered rejection, approval, stale responses, competing reservations, matching and disputed handovers, inbox, CSV retry, reload, session expiry, report accessibility and network recovery. Donor and discovery had zero horizontal overflow at all six requested widths plus 320 px. This run used temporary test copies with added widths and redirected screenshots to preserve previous local evidence.
 
 ## Recheck after provisioning
+
+Before provisioning, run `node frontend/tests/deployment.mjs https://foodbridge-frontend-jssf.onrender.com --guarded`. Once connected, run `node frontend/tests/deployment.mjs <site-origin> <api-origin> <listing-id> <reservation-id> --roles` with only DEMO_PASSWORD, REVIEWER_EMAIL and REVIEWER_PASSWORD supplied privately to the browser runner. Use verified origins only. The check requires enabled submission, a successful login POST to the expected backend for each role, correct landing routes and sign-out. It does not perform the business transactions below.
 
 Follow the [runbook](RENDER-DEPLOYMENT.md) and [mentor guide](DEMO-GUIDE.md). Use the actual HTTPS origins without trailing slashes. With Chrome installed and frontend dependencies present, run `node frontend/tests/deployment.mjs <site-origin>` for the public checks. Append the API origin, real listing ID and real reservation ID to test health, documentation restrictions, CORS and the remaining deep links. Check direct refresh and reauthentication for each role.
 

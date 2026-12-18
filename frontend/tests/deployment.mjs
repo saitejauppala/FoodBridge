@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-const [site, backend, listing, reservation] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [site, backend, listing, reservation] = args.filter(
+  (arg) => !arg.startsWith("--"),
+);
+const guarded = args.includes("--guarded");
+const roles = args.includes("--roles");
+assert.ok(
+  !guarded || (!roles && !backend),
+  "Use --guarded only before API configuration",
+);
 for (const value of [site, backend].filter(Boolean)) {
   const url = new URL(value);
   assert.equal(value, url.origin);
@@ -12,6 +21,15 @@ for (const value of [site, backend].filter(Boolean)) {
   );
 }
 assert.ok(site);
+if (roles && !backend) {
+  assert.ok(
+    ["localhost", "127.0.0.1"].includes(new URL(site).hostname),
+    "Provide the verified backend origin for cloud login checks",
+  );
+}
+if (roles && backend && new URL(site).protocol === "https:") {
+  assert.equal(new URL(backend).protocol, "https:");
+}
 const paths = [
   "/login",
   "/register",
@@ -52,6 +70,18 @@ try {
     assert.equal(res.status(), 200, path);
     await page.locator('input[name="password"]').waitFor();
     assert.match(await page.title(), /FoodBridge/);
+    if (guarded || backend || roles) {
+      const submit = page.locator('button[type="submit"]');
+      assert.equal(
+        await submit.isEnabled(),
+        !guarded,
+        "Account submission state",
+      );
+      assert.equal(
+        await page.getByText(/Account access is unavailable/).isVisible(),
+        guarded,
+      );
+    }
     assert.equal(
       new URL(page.url()).pathname,
       path === "/register" ? path : "/login",
@@ -112,6 +142,68 @@ try {
       }
     }
     console.log("PASS readiness, protected routes, docs and CORS");
+  }
+  if (guarded)
+    console.log(
+      "PASS setup notice and disabled submission on login and registration",
+    );
+  if (roles) {
+    const { DEMO_PASSWORD, REVIEWER_EMAIL, REVIEWER_PASSWORD } = process.env;
+    assert.ok(
+      DEMO_PASSWORD &&
+        REVIEWER_EMAIL?.endsWith("@example.test") &&
+        REVIEWER_PASSWORD &&
+        DEMO_PASSWORD !== REVIEWER_PASSWORD,
+      "Missing synthetic demo credentials",
+    );
+    const api = backend || site;
+    for (const [email, password, destination] of [
+      ["donor@example.test", DEMO_PASSWORD, "/donor"],
+      ["north@example.test", DEMO_PASSWORD, "/discover"],
+      [REVIEWER_EMAIL, REVIEWER_PASSWORD, "/review"],
+    ]) {
+      const context = await browser.newContext({ serviceWorkers: "block" });
+      try {
+        // Restrict the test to site assets, API reads, preflight and the login POST.
+        await context.route("**/*", (route) => {
+          const request = route.request();
+          const url = new URL(request.url());
+          const allowed =
+            (url.origin === site && request.method() === "GET") ||
+            (url.origin === api &&
+              url.pathname.startsWith("/api/") &&
+              (request.method() === "GET" ||
+                request.method() === "OPTIONS" ||
+                (request.method() === "POST" &&
+                  url.pathname === "/api/auth/login")));
+          return allowed ? route.continue() : route.abort();
+        });
+        const tab = await context.newPage();
+        await tab.goto(site + "/login");
+        assert.equal(new URL(tab.url()).origin, site);
+        await tab.locator('input[name="email"]').fill(email);
+        await tab.locator('input[name="password"]').fill(password);
+        const [response] = await Promise.all([
+          tab.waitForResponse(
+            (r) =>
+              r.url() === api + "/api/auth/login" &&
+              r.request().method() === "POST",
+            { timeout: 95000 },
+          ),
+          tab.locator('button[type="submit"]').click(),
+        ]);
+        assert.equal(response.status(), 200);
+        await tab.waitForURL(site + destination);
+        await tab.getByRole("button", { name: "Sign out" }).click();
+        await tab.waitForURL(site + "/login");
+        console.log("PASS browser login, role landing and logout", destination);
+      } catch {
+        // Playwright errors can contain filled values and request details.
+        throw new Error("Browser authentication failed for " + destination);
+      } finally {
+        await context.close();
+      }
+    }
   }
 } finally {
   await browser.close();
