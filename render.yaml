@@ -37,6 +37,10 @@ services:
         generateValue: true
       - key: DEMO_PASSWORD
         generateValue: true
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      - key: PERSISTENT_SESSION_TTL
+        value: 7d
   - type: web
     name: foodbridge-frontend
     runtime: static
@@ -50,8 +54,16 @@ services:
       - key: NODE_VERSION
         value: "22.22.0"
       - key: VITE_API_URL
-        sync: false
+        value: /api
     routes:
+      # Proposed configuration only: apply after separate deployment authorization.
+      - type: rewrite
+        source: /api/*
+        destination: https://foodbridge-backend-9aeh.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /api/*
+        name: Cache-Control
+        value: no-store

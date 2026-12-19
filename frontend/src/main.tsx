@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, lazy, Suspense, useRef } from "react";
+import { useEffect, useState, useSyncExternalStore, lazy, Suspense, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -12,7 +12,7 @@ import {
 } from "react-router-dom";
 import { createTheme, ThemeProvider, Button, Popover } from "@mui/material";
 import { Bell, LogOut, X } from "lucide-react";
-import { client, type S } from "./api";
+import { createSessionManager } from "./session";
 import { allowed, home, label, stamp } from "./format";
 import { Auth, Load, Pager, useData, useDesk, useTask } from "./ui";
 import { Access, Brand, Review, Status } from "./access";
@@ -225,60 +225,38 @@ function App() {
   const nav = useNavigate(),
     loc = useLocation(),
     next = useRef(loc.pathname);
-  const [session, set] = useState<S["Session"]>(),
-    [expired, mark] = useState(false);
-  const auth = useMemo(() => {
-    const controller = new AbortController();
-    function logout(expire = false) {
-      controller.abort();
-      set(undefined);
-      mark(expire);
-      next.current = "/";
-      nav("/login", { replace: true });
-    }
-    const api = client(session, () => logout(true), controller.signal);
-    return {
-      api,
-      user: session?.account,
-      expired,
-      logout: () => logout(),
-      expire: () => logout(true),
-      clear: () => controller.abort(),
-      start: (s: S["Session"]) => {
-        if (!controller.signal.aborted) {
-          set(s);
-          mark(false);
-          nav(
-            allowed(s.account, next.current) ? next.current : home(s.account),
-            { replace: true },
-          );
-        }
-      },
-      update: (a: S["Account"]) => {
-        if (session && !controller.signal.aborted)
-          set({ ...session, account: a });
-      },
-    };
-  }, [session, expired, nav]);
+  const [manager] = useState(createSessionManager);
+  const { session, state, expired, signingOut } = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
   useEffect(() => {
-    if (!session && loc.pathname !== "/login" && loc.pathname !== "/register")
+    if (state === "UNAUTHENTICATED" && loc.pathname !== "/login" && loc.pathname !== "/register")
       nav("/login", { replace: true });
     window.scrollTo(0, 0);
-  }, [loc.pathname, nav, session]);
+  }, [loc.pathname, nav, state]);
   useEffect(() => {
-    const timer = session
-      ? setTimeout(
-          auth.expire,
-          Math.max(0, Date.parse(session.expiresAt) - Date.now()),
-        )
-      : undefined;
-    return () => {
-      clearTimeout(timer);
-      auth.clear();
-    };
-  }, [auth, session]);
+    void manager.restore();
+    return manager.dispose;
+  }, [manager]);
+  if (state === "INITIALIZING") return <main className="access"><p role="status">Restoring your FoodBridge session…</p></main>;
+  if (state === "TEMPORARILY_UNAVAILABLE" && !session) return (
+    <main className="access"><section className="paper stack">
+      <Brand />
+      <h1>{signingOut ? "Finishing sign out" : "Connection temporarily unavailable"}</h1>
+      <p role="alert">{signingOut ? "Your local data is cleared. Reconnect to confirm sign out with the server." : "Your session has not been cleared. The server may need a minute to start. Please retry."}</p>
+      <Button variant="contained" onClick={() => void manager.restore()}>Retry connection</Button>
+    </section></main>
+  );
+  const auth = {
+    api: manager.api, user: session?.account, expired,
+    logout: () => { next.current = "/"; manager.logout(); },
+    update: manager.update,
+    start: (value: Parameters<typeof manager.start>[0]) => {
+      manager.start(value);
+      nav(allowed(value.account, next.current) ? next.current : home(value.account), { replace: true });
+    },
+  };
   return (
     <Auth.Provider value={auth}>
+      {state === "TEMPORARILY_UNAVAILABLE" && <div role="alert" className="notice">Connection interrupted. Your session is retained. <Button onClick={() => void manager.restore()}>Retry connection</Button></div>}
       <Workspace key={session?.account.id || 0} />
     </Auth.Provider>
   );

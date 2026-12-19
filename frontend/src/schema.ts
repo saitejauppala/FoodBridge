@@ -35,9 +35,49 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description No authentication. Issue a 30-minute token even for pending or rejected applicants. Invalid credentials or disabled account returns a generic 401.
+         * @description Issue a short-lived access token (default 15 minutes) and an HttpOnly host-only fb_session_v2 cookie (default 7 days, absolute expiry). Cookie path /api/auth, SameSite=Lax, Secure in production. Browser requests require an allowed Origin and X-FoodBridge-Session header with value 1. Invalid credentials or disabled account returns a generic 401. Use a same-origin API proxy.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore or renew a persistent session
+         * @description Requires the HttpOnly fb_session_v2 cookie, an explicitly allowed Origin and X-FoodBridge-Session header with value 1. Rotates credentials with a two-minute convergence window for simultaneous tabs and delayed responses. Expiration is absolute and never extended. A 401 confirms an invalid session. Network errors and 5xx responses do not invalidate it.
+         */
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke this browser session
+         * @description Requires an allowed Origin and X-FoodBridge-Session header with value 1. Revokes the session and all its access tokens, then expires the cookie. Idempotent. Network failure must be retried before sign out can be confirmed.
+         */
+        post: operations["logout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1246,6 +1286,55 @@ export interface operations {
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             429: components["responses"]["Error429"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-FoodBridge-Session": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session restored. Set-Cookie updates the persistent credential; Cache-Control is no-store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            500: components["responses"]["Error500"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-FoodBridge-Session": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session revoked; cookie cleared. Cache-Control is no-store. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            403: components["responses"]["Error403"];
             500: components["responses"]["Error500"];
         };
     };

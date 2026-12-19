@@ -15,6 +15,7 @@
 | REVIEWER_EMAIL, REVIEWER_PASSWORD | The demo uses reviewer@example.test and a separately generated password. The ordered startup runner creates the reviewer only when absent. |
 | DEMO_PASSWORD | Generated separately for the synthetic members. Required with cloud-demo. Passwords must have at least 12 characters within 72 UTF-8 bytes. |
 | LOGIN_LIMIT, REGISTER_LIMIT | Optional. Defaults are 30 and 10 attempts per minute per observed remote address per instance. Shared proxies can share a limit. |
+| ACCESS_TOKEN_TTL, PERSISTENT_SESSION_TTL | Optional. Defaults are `15m` and `7d`. Access tokens are restricted to 30 seconds through 30 minutes; persistent sessions are restricted to 1 hour through 30 days. |
 
 Render owns the environment values. Authorized operators can access generated credentials in the backend's Environment settings after provisioning. Keep a recovery copy in the owner's password manager. Never copy secrets into CLI flags, screenshots, browser storage, tickets or Git. JWT rotation ends active sessions. Pickup key rotation invalidates outstanding codes. Updating a password variable alone never changes an existing password hash. Plan a separate authorized account recovery if necessary.
 

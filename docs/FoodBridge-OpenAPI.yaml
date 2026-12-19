@@ -56,8 +56,10 @@ paths:
       tags:
       - Access
       summary: Login
-      description: No authentication. Issue a 30-minute token even for pending or rejected applicants. Invalid
-        credentials or disabled account returns a generic 401.
+      description: Issue a short-lived access token (default 15 minutes) and an HttpOnly host-only
+        fb_session_v2 cookie (default 7 days, absolute expiry). Cookie path /api/auth, SameSite=Lax,
+        Secure in production. Browser requests require an allowed Origin and X-FoodBridge-Session header
+        with value 1. Invalid credentials or disabled account returns a generic 401. Use a same-origin API proxy.
       x-access: Public
       responses:
         '200':
@@ -86,6 +88,58 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Credentials'
+  /auth/refresh:
+    post:
+      operationId: refresh
+      tags: [Access]
+      summary: Restore or renew a persistent session
+      description: Requires the HttpOnly fb_session_v2 cookie, an explicitly allowed Origin and
+        X-FoodBridge-Session header with value 1. Rotates credentials with a two-minute convergence
+        window for simultaneous tabs and delayed responses. Expiration is absolute and never extended.
+        A 401 confirms an invalid session. Network errors and 5xx responses do not invalidate it.
+      security: []
+      parameters:
+      - in: header
+        name: X-FoodBridge-Session
+        required: true
+        schema: {type: string, enum: ['1']}
+      responses:
+        '200':
+          description: Session restored. Set-Cookie updates the persistent credential; Cache-Control is no-store.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Access]
+      summary: Revoke this browser session
+      description: Requires an allowed Origin and X-FoodBridge-Session header with value 1.
+        Revokes the session and all its access tokens, then expires the cookie. Idempotent.
+        Network failure must be retried before sign out can be confirmed.
+      security: []
+      parameters:
+      - in: header
+        name: X-FoodBridge-Session
+        required: true
+        schema: {type: string, enum: ['1']}
+      responses:
+        '204':
+          description: Session revoked; cookie cleared. Cache-Control is no-store.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
   /me:
     get:
       operationId: getMe
