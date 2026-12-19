@@ -112,9 +112,6 @@ class LifecycleIT extends ApiTestBase {
         assertEquals(1,late.get("completedPickups").asInt());
         assertEquals(1,late.get("avgMinutesToCollection").asInt());
         clock.advance(779);
-        // This business boundary is now also the 15-minute access-token boundary.
-        donor=login(donorEmail);
-        recipient=login(recipientEmail);
         assertEquals("CLOSED",get(200,LOT+"/"+piece,donor).get("state").asText());
         jobs.expire();
         assertEquals("VERIFIED",get(200,booking(b),recipient).get("status").asText());

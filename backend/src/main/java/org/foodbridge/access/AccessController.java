@@ -29,30 +29,16 @@ class AccessController {
     private final AccessService service;
     private final JwtEncoder encoder;
     private final Clock clock;
-    private final SessionStore sessions;
-    private final Duration accessTtl;
-    private final boolean secureCookie;
-    private final List<String> origins;
-    static final String COOKIE = "fb_session_v2";
     private final int loginLimit;
     private final int registerLimit;
     private final Map<String,Window> windows = new LinkedHashMap<>();
 
-    AccessController(AccessService service, JwtEncoder encoder, Clock clock, SessionStore sessions,
-                     @Value("${foodbridge.access-ttl:15m}") Duration accessTtl,
-                     @Value("${foodbridge.cookie-secure:false}") boolean secureCookie,
-                     @Value("${foodbridge.origins}") List<String> origins,
+    AccessController(AccessService service, JwtEncoder encoder, Clock clock,
                      @Value("${foodbridge.login-limit}") int loginLimit,
                      @Value("${foodbridge.register-limit}") int registerLimit) {
         this.service = service;
         this.encoder = encoder;
         this.clock = clock;
-        if(accessTtl.compareTo(Duration.ofSeconds(30))<0 || accessTtl.compareTo(Duration.ofMinutes(30))>0)
-            throw new IllegalStateException("Access TTL must be between 30 seconds and 30 minutes.");
-        this.sessions=sessions;
-        this.accessTtl=accessTtl;
-        this.secureCookie=secureCookie;
-        this.origins=origins;
         this.loginLimit = loginLimit;
         this.registerLimit = registerLimit;
     }
@@ -83,57 +69,14 @@ class AccessController {
 
     @PostMapping("/auth/login")
     ResponseEntity<Session> login(@Valid @RequestBody Credentials input, HttpServletRequest request) {
-        checkOrigin(request, false);
         throttle("login-" + request.getRemoteAddr(), loginLimit);
         AccountView account = service.login(input);
-        // Replacing this browser's session must not leave its old credential live.
-        sessions.logout(cookie(request));
-        return issue(sessions.create(account.id()), account);
-    }
-
-    @PostMapping("/auth/refresh")
-    ResponseEntity<Session> refresh(HttpServletRequest request) {
-        checkOrigin(request, true);
-        SessionStore.Grant grant=sessions.refresh(cookie(request));
-        return issue(grant,service.me(service.authenticate(grant.accountId())));
-    }
-
-    @PostMapping("/auth/logout")
-    ResponseEntity<Void> logout(HttpServletRequest request) {
-        checkOrigin(request, true);
-        sessions.logout(cookie(request));
-        return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookieHeader("",Duration.ZERO)).build();
-    }
-
-    private void checkOrigin(HttpServletRequest request, boolean required) {
-        String origin=request.getHeader("Origin");
-        if ((required && origin==null) || (origin!=null && !origins.contains(origin))) throw forbidden();
-        // Custom header forces preflight, preventing form-based login/refresh/logout CSRF.
-        // Originless password API clients remain compatible; cookie operations always require it.
-        if ((required || origin!=null) && !"1".equals(request.getHeader("X-FoodBridge-Session"))) throw forbidden();
-    }
-
-    private String cookie(HttpServletRequest request) {
-        if(request.getCookies()==null) return null;
-        return Arrays.stream(request.getCookies()).filter(c -> COOKIE.equals(c.getName()))
-            .map(jakarta.servlet.http.Cookie::getValue).findFirst().orElse(null);
-    }
-
-    private String cookieHeader(String value, Duration age) {
-        return ResponseCookie.from(COOKIE,value).httpOnly(true).secure(secureCookie)
-            .sameSite("Lax").path("/api/auth").maxAge(age).build().toString();
-    }
-
-    private ResponseEntity<Session> issue(SessionStore.Grant grant, AccountView account) {
         var now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
-        var expiry = now.plus(accessTtl);
-        if(expiry.isAfter(grant.expiresAt())) expiry=grant.expiresAt();
+        var expiry = now.plusSeconds(1800);
         var claims = JwtClaimsSet.builder().issuer("foodbridge").audience(List.of("foodbridge-api"))
-            .subject(Long.toString(account.id())).claim("sid",grant.id()).issuedAt(now).expiresAt(expiry).build();
+            .subject(Long.toString(account.id())).issuedAt(now).expiresAt(expiry).build();
         var token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE,cookieHeader(grant.credential(),Duration.between(clock.instant(),grant.expiresAt())))
             .body(new Session(token.getTokenValue(), expiry, account));
     }
 
