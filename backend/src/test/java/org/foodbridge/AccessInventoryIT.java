@@ -215,6 +215,24 @@ class AccessInventoryIT extends ApiTestBase {
     }
 
     @Test
+    void loginAcceptsApprovedOriginWithoutCustomSessionHeader() throws Exception {
+        var credentials = body("email", REVIEWER, "password", PASSWORD);
+        var withOrigin = mvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/login")
+                .header("Origin", "http://localhost:5173")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(Wire.JSON.writeValueAsBytes(credentials)))
+            .andReturn().getResponse();
+        assertEquals(200, withOrigin.getStatus());
+        assertEquals("http://localhost:5173", withOrigin.getHeader("Access-Control-Allow-Origin"));
+        assertTrue(String.valueOf(withOrigin.getHeader("Cache-Control")).contains("no-store"));
+        assertNotNull(Wire.JSON.readTree(withOrigin.getContentAsString()).path("accessToken").asText(null));
+
+        var withoutOrigin = post(200, "/api/auth/login", null, credentials);
+        assertFalse(withoutOrigin.path("accessToken").asText().isBlank());
+    }
+
+    @Test
     void conservativeAllergenFiltersAndOutdatedDraft()throws Exception {
         members();
         String search=uuid();

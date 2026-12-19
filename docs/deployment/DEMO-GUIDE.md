@@ -2,7 +2,7 @@
 
 Check [live readiness](VERIFICATION.md) before sharing a link. Use only synthetic records. The site at [FoodBridge](https://foodbridge-frontend-jssf.onrender.com/login) needs a healthy API and database before a walkthrough.
 
-The owner retrieves the member password from DEMO_PASSWORD and keeps REVIEWER_PASSWORD private in the backend's Render Environment settings. These credentials become available after provisioning. Use separate browser profiles or windows with independent sessions. Reloading drops the in-memory token. Sign in again to resume.
+The owner retrieves the member password from DEMO_PASSWORD and keeps REVIEWER_PASSWORD private in the backend's Render Environment settings. These credentials become available after provisioning. Use separate browser profiles or windows with independent sessions. Valid sessions persist across page reloads and tabs in the same browser profile until they expire or you sign out.
 
 1. Sign in as donor@example.test for Market Kitchen. Open New listing and enter Multigrain rolls, Bakery, 9 pieces, Central, a synthetic address, the wheat declaration and “Keep sealed and dry.” Set preparation 30 minutes ago and pickup deadline two hours ahead in the browser's local time. Save and publish.
 2. As north@example.test for North Community Table, find the lot, inspect its details and reserve 6 pieces. Choose a time 30 minutes ahead and strictly before the deadline. Check the remaining 3 pieces.

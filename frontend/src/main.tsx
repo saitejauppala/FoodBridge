@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, lazy, Suspense, useRef } from "react";
+import { useEffect, useState, useMemo, lazy, Suspense, useRef, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -12,7 +12,17 @@ import {
 } from "react-router-dom";
 import { createTheme, ThemeProvider, Button, Popover } from "@mui/material";
 import { Bell, LogOut, X } from "lucide-react";
-import { client, type S } from "./api";
+import { Issue, client, type S } from "./api";
+import {
+  SESSION_KEY,
+  clearSession,
+  isExpired,
+  msUntilExpiry,
+  parseSession,
+  readStoredSession,
+  safeNextPath,
+  saveSession,
+} from "./session";
 import { allowed, home, label, stamp } from "./format";
 import { Auth, Load, Pager, useData, useDesk, useTask } from "./ui";
 import { Access, Brand, Review, Status } from "./access";
@@ -221,65 +231,266 @@ function Workspace() {
     </>
   );
 }
+type AuthState = {
+  status: "restoring" | "authenticated" | "unauthenticated" | "unavailable";
+  session?: S["Session"];
+  expired: boolean;
+};
+
+function initialAuthState(): AuthState {
+  const stored = readStoredSession();
+  if (stored.status === "valid")
+    return { status: "restoring", session: stored.session, expired: false };
+  return { status: "unauthenticated", expired: stored.status === "expired" };
+}
+
 function App() {
   const nav = useNavigate(),
     loc = useLocation(),
-    next = useRef(loc.pathname);
-  const [session, set] = useState<S["Session"]>(),
-    [expired, mark] = useState(false);
+    next = useRef(safeNextPath(loc.pathname)),
+    epoch = useRef(0),
+    restoreAbort = useRef<AbortController | null>(null);
+  const [authState, setAuthState] = useState<AuthState>(initialAuthState);
+  const activeSession =
+    authState.status === "authenticated" ? authState.session : undefined;
+
+  const clearToLogin = useCallback(
+    (expire = false) => {
+      epoch.current += 1;
+      restoreAbort.current?.abort();
+      restoreAbort.current = null;
+      clearSession();
+      next.current = "/";
+      setAuthState({ status: "unauthenticated", expired: expire });
+      nav("/login", { replace: true });
+    },
+    [nav],
+  );
+
+  // Validate any persisted session once on startup (and on manual retry).
+  useEffect(() => {
+    if (authState.status !== "restoring" || !authState.session) return;
+    const candidate = authState.session;
+    if (isExpired(candidate)) {
+      clearToLogin(true);
+      return;
+    }
+    const runEpoch = ++epoch.current;
+    const controller = new AbortController();
+    restoreAbort.current?.abort();
+    restoreAbort.current = controller;
+    const verifier = client(candidate, () => {}, controller.signal);
+    void verifier
+      .me()
+      .then((account) => {
+        if (controller.signal.aborted || epoch.current !== runEpoch) return;
+        const verified: S["Session"] = { ...candidate, account };
+        saveSession(verified);
+        setAuthState({
+          status: "authenticated",
+          session: verified,
+          expired: false,
+        });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || epoch.current !== runEpoch) return;
+        if (err instanceof Issue && err.status === 401) {
+          clearToLogin(true);
+          return;
+        }
+        setAuthState({
+          status: "unavailable",
+          session: candidate,
+          expired: false,
+        });
+      });
+    return () => {
+      controller.abort();
+      if (restoreAbort.current === controller) restoreAbort.current = null;
+    };
+  }, [authState.status, authState.session, clearToLogin]);
+
+  // Synchronize login, logout, and expiry across browser tabs.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== SESSION_KEY) return;
+      if (event.newValue === null) {
+        epoch.current += 1;
+        restoreAbort.current?.abort();
+        restoreAbort.current = null;
+        next.current = "/";
+        setAuthState({ status: "unauthenticated", expired: false });
+        nav("/login", { replace: true });
+        return;
+      }
+      const incoming = parseSession(event.newValue);
+      if (!incoming) {
+        epoch.current += 1;
+        restoreAbort.current?.abort();
+        restoreAbort.current = null;
+        next.current = "/";
+        setAuthState({ status: "unauthenticated", expired: false });
+        nav("/login", { replace: true });
+        return;
+      }
+      if (isExpired(incoming)) {
+        epoch.current += 1;
+        restoreAbort.current?.abort();
+        restoreAbort.current = null;
+        next.current = "/";
+        setAuthState({ status: "unauthenticated", expired: true });
+        nav("/login", { replace: true });
+        return;
+      }
+      epoch.current += 1;
+      restoreAbort.current?.abort();
+      restoreAbort.current = null;
+      setAuthState((prev) => {
+        if (
+          prev.status === "authenticated" &&
+          prev.session?.accessToken === incoming.accessToken &&
+          JSON.stringify(prev.session.account) ===
+            JSON.stringify(incoming.account)
+        ) {
+          return prev;
+        }
+        return { status: "authenticated", session: incoming, expired: false };
+      });
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [nav]);
+
   const auth = useMemo(() => {
     const controller = new AbortController();
-    function logout(expire = false) {
+    const logout = (expire = false) => {
       controller.abort();
-      set(undefined);
-      mark(expire);
-      next.current = "/";
-      nav("/login", { replace: true });
-    }
-    const api = client(session, () => logout(true), controller.signal);
+      clearToLogin(expire);
+    };
+    const api = client(activeSession, () => logout(true), controller.signal);
     return {
       api,
-      user: session?.account,
-      expired,
-      logout: () => logout(),
+      user: activeSession?.account,
+      expired: authState.expired,
+      logout: () => logout(false),
       expire: () => logout(true),
       clear: () => controller.abort(),
       start: (s: S["Session"]) => {
-        if (!controller.signal.aborted) {
-          set(s);
-          mark(false);
-          nav(
-            allowed(s.account, next.current) ? next.current : home(s.account),
-            { replace: true },
-          );
-        }
+        if (controller.signal.aborted) return;
+        epoch.current += 1;
+        restoreAbort.current?.abort();
+        restoreAbort.current = null;
+        saveSession(s);
+        setAuthState({ status: "authenticated", session: s, expired: false });
+        const dest = allowed(s.account, next.current)
+          ? next.current
+          : home(s.account);
+        next.current = "/";
+        nav(dest, { replace: true });
       },
       update: (a: S["Account"]) => {
-        if (session && !controller.signal.aborted)
-          set({ ...session, account: a });
+        if (controller.signal.aborted) return;
+        setAuthState((prev) => {
+          if (prev.status !== "authenticated" || !prev.session) return prev;
+          const updated: S["Session"] = { ...prev.session, account: a };
+          saveSession(updated);
+          return { ...prev, session: updated };
+        });
       },
     };
-  }, [session, expired, nav]);
+  }, [activeSession, authState.expired, clearToLogin, nav]);
+
   useEffect(() => {
-    if (!session && loc.pathname !== "/login" && loc.pathname !== "/register")
+    if (
+      authState.status === "unauthenticated" &&
+      loc.pathname !== "/login" &&
+      loc.pathname !== "/register"
+    ) {
+      next.current = safeNextPath(loc.pathname);
       nav("/login", { replace: true });
+    } else if (
+      authState.status === "authenticated" &&
+      authState.session &&
+      (loc.pathname === "/login" || loc.pathname === "/register")
+    ) {
+      nav(home(authState.session.account), { replace: true });
+    }
     window.scrollTo(0, 0);
-  }, [loc.pathname, nav, session]);
+  }, [authState.status, authState.session, loc.pathname, nav]);
+
   useEffect(() => {
-    const timer = session
-      ? setTimeout(
-          auth.expire,
-          Math.max(0, Date.parse(session.expiresAt) - Date.now()),
-        )
-      : undefined;
+    if (!activeSession) return () => auth.clear();
+    let timer: number | undefined;
+    const schedule = () => {
+      const left = msUntilExpiry(activeSession);
+      if (left <= 0) {
+        auth.expire();
+        return;
+      }
+      timer = window.setTimeout(
+        () => (left > 2e9 ? schedule() : auth.expire()),
+        Math.min(left, 2e9),
+      );
+    };
+    const onVisibility = () => {
+      if (!document.hidden && isExpired(activeSession)) auth.expire();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
       auth.clear();
     };
-  }, [auth, session]);
+  }, [activeSession, auth]);
+
+  const retryRestore = () => {
+    if (!authState.session || isExpired(authState.session)) {
+      clearToLogin(true);
+      return;
+    }
+    setAuthState({
+      status: "restoring",
+      session: authState.session,
+      expired: false,
+    });
+  };
+
+  if (authState.status === "restoring") {
+    return (
+      <main id="main" className="access">
+        <section className="paper stack">
+          <Brand />
+          <p role="status">Restoring your session…</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (authState.status === "unavailable") {
+    return (
+      <main id="main" className="access">
+        <section className="paper stack">
+          <Brand />
+          <h1>Unable to verify your session</h1>
+          <p>
+            We could not reach FoodBridge to confirm your sign-in. Your session
+            has not been cleared.
+          </p>
+          <div className="actions">
+            <Button variant="contained" onClick={retryRestore}>
+              Try again
+            </Button>
+            <Button onClick={() => clearToLogin(false)}>Sign out</Button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <Auth.Provider value={auth}>
-      <Workspace key={session?.account.id || 0} />
+      <Workspace key={activeSession?.account.id || 0} />
     </Auth.Provider>
   );
 }
