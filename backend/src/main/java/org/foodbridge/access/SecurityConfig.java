@@ -68,7 +68,7 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ApiErrors errors, AccessService access,
+    SecurityFilterChain security(HttpSecurity http, ApiErrors errors, AccessService access, SessionStore sessions,
             Environment environment,
             @Value("${foodbridge.origins}") List<String> origins,
             @Value("${springdoc.api-docs.enabled}") boolean docs) throws Exception {
@@ -78,7 +78,8 @@ class SecurityConfig {
         if (environment.matchesProfiles("render") && (origins.size() != 1
             || !origins.get(0).matches("https://[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+")))
             throw new IllegalStateException("Set UI_ORIGINS to the exact HTTPS site origin.");
-        cors.setAllowedHeaders(List.of("Authorization","Content-Type","Accept","Idempotency-Key"));
+        cors.setAllowedHeaders(List.of("Authorization","Content-Type","Accept","Idempotency-Key","X-FoodBridge-Session"));
+        cors.setAllowCredentials(true);
         cors.setExposedHeaders(List.of("Retry-After","Content-Disposition","X-Trace-Id"));
         cors.setAllowedMethods(List.of("GET","POST","PATCH","PUT","DELETE","OPTIONS"));
         var paths = PathPatternRequestMatcher.withDefaults();
@@ -99,7 +100,7 @@ class SecurityConfig {
                 a.requestMatchers(HttpMethod.GET, "/health").permitAll();
                 a.requestMatchers(HttpMethod.POST,
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login", "/api/auth/refresh", "/api/auth/logout"
                 ).permitAll();
 
                 if (development) a.requestMatchers(publicDocs).permitAll();
@@ -116,6 +117,7 @@ class SecurityConfig {
                 .jwt(j -> j.jwtAuthenticationConverter(jwt -> {
                     try {
                         Actor actor = access.authenticate(Rules.id(jwt.getSubject()));
+                        if(!sessions.active(jwt.getClaimAsString("sid"),actor.id())) throw Failure.unauthorized();
                         return UsernamePasswordAuthenticationToken.authenticated(actor, null, List.of());
                     } catch (Failure e) {
                         throw new InvalidBearerTokenException("Invalid bearer token");

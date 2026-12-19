@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 import type { components } from "./schema";
 export type S = components["schemas"];
 export type Account = S["Account"];
@@ -50,9 +50,11 @@ export function problem(e: unknown) {
   return new Issue("Unable to complete this request. Please try again.");
 }
 export function client(
-  session: S["Session"] | undefined,
+  getSession: () => S["Session"] | undefined,
+  accept: (session: S["Session"]) => void,
   expire: () => void,
-  signal: AbortSignal,
+  getSignal: () => AbortSignal,
+  unavailable: () => void,
 ) {
   const base = new URL(import.meta.env.VITE_API_URL || "/api", location.origin);
   if (
@@ -68,20 +70,73 @@ export function client(
     baseURL: base.href,
     allowAbsoluteUrls: false,
     timeout: 90000,
-    signal,
-    headers: session ? { Authorization: "Bearer " + session.accessToken } : {},
+    withCredentials: true,
+  });
+  let refreshing: Promise<S["Session"]> | undefined;
+  let refreshingSignal: AbortSignal | undefined;
+  const refresh = () => {
+    const signal = getSignal();
+    if (refreshing && refreshingSignal === signal) return refreshing;
+    const run = async () => {
+      if (signal.aborted) throw new Issue("Session changed.");
+      const result = await http.post<S["Session"]>("/auth/refresh", undefined, { signal });
+      if (signal.aborted || signal !== getSignal()) throw new Issue("Session changed.");
+      accept(result.data);
+      return result.data;
+    };
+    const request = Promise.resolve(navigator.locks
+      ? navigator.locks.request("foodbridge-session", { signal }, run)
+      : run());
+    refreshing = request;
+    refreshingSignal = signal;
+    void request.then(() => {
+      if (refreshing === request) refreshing = undefined;
+    }, () => {
+      if (refreshing === request) refreshing = undefined;
+    });
+    return request;
+  };
+  http.interceptors.request.use((config) => {
+    config.signal ??= getSignal();
+    if (config.url?.startsWith("/auth/")) {
+      config.headers.delete("Authorization");
+      config.headers.set("X-FoodBridge-Session", "1");
+    } else {
+      const session = getSession();
+      if (session) config.headers.set("Authorization", "Bearer " + session.accessToken);
+      else config.headers.delete("Authorization");
+    }
+    return config;
   });
   http.interceptors.response.use(
     (r) => r,
-    (e) => {
-      if (!signal.aborted && session && e.response?.status === 401) expire();
+    async (e) => {
+      const config = e.config as (InternalAxiosRequestConfig & { sessionRetried?: boolean }) | undefined;
+      if (config && !config.signal?.aborted && getSession() &&
+          !config.url?.startsWith("/auth/") && e.response?.status === 401) {
+        if (config.sessionRetried) { expire(); throw problem(e); }
+        config.sessionRetried = true;
+        try {
+          // A late 401 for an older token must not start another refresh.
+          if (config.headers.get("Authorization") === "Bearer " + getSession()?.accessToken)
+            await refresh();
+          if (config.signal?.aborted) throw new Issue("Session changed.");
+          return await http.request(config);
+        } catch (error) {
+          if (!config.signal?.aborted) {
+            if (problem(error).status === 401) expire();
+            else unavailable();
+          }
+          throw problem(error);
+        }
+      }
       throw problem(e);
     },
   );
   const get = <T>(path: string, q?: Query, search?: AbortSignal) =>
     http
       .get<T>(path, {
-        signal: search ? AbortSignal.any([search, signal]) : signal,
+        signal: search ? AbortSignal.any([search, getSignal()]) : getSignal(),
         params: params(q || {}),
       })
       .then((r) => r.data);
@@ -98,6 +153,10 @@ export function client(
   const pickup = (id: number) => "/pickups/" + id;
   return {
     login: (v: S["Credentials"]) => post<S["Session"]>("/auth/login", v),
+    restore: refresh,
+    logoutSession: () => axios.post(new URL("auth/logout", base.href + "/").href, undefined, {
+      timeout: 90000, withCredentials: true, headers: { "X-FoodBridge-Session": "1" },
+    }),
     register: async (v: S["Registration"]) => {
       const r = await http.post<Account>("/auth/register", v);
       if (r.status !== 201)
@@ -172,7 +231,7 @@ export function client(
         !/^text\/csv\b/i.test(String(r.headers["content-type"]))
       )
         throw new Issue("Download unavailable. Retry the CSV export.");
-      if (signal.aborted) return;
+      if (getSignal().aborted) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([r.data], { type: "text/csv;charset=utf-8" }),

@@ -84,7 +84,7 @@ cd backend
 sh mvnw -Dspring-boot.run.profiles=local,demo spring-boot:run
 ```
 
-On startup, Flyway applies pending versioned migrations and Hibernate validates mapped entities. Add future migrations in dependency order. Leave applied scripts unchanged. Inspect the local [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) or the [machine-readable document](http://127.0.0.1:8080/v3/api-docs). The API begins at `http://127.0.0.1:8080/api`. Send a Bearer token in the header. Tokens expire after 30 minutes. Sign in again to obtain another.
+On startup, Flyway applies pending versioned migrations and Hibernate validates mapped entities. Add future migrations in dependency order. Leave applied scripts unchanged. Inspect the local [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) or the [machine-readable document](http://127.0.0.1:8080/v3/api-docs). The API begins at `http://127.0.0.1:8080/api`. Login uses an in-memory short-lived bearer token and an HttpOnly persistent session cookie. Tokens expire after 15 minutes by default; the UI renews them while a valid persistent session remains. `ACCESS_TOKEN_TTL` and `PERSISTENT_SESSION_TTL` configure these bounds.
 
 The local profile reads ../.env from the backend working directory. The normal JDBC configuration uses MYSQL_PORT (default 3307), MYSQL_DATABASE, MYSQL_USER and MYSQL_PASSWORD. Existing DB_URL, DB_USER and DB_PASSWORD overrides are supported. Check for stale overrides including SPRING_DATASOURCE_* before launching. Do not use a root login. Use a dedicated schema account and UTC session settings. Use separate reviewer and demo passwords. Keep the two random keys distinct. Local seeding requires local,demo and one provisioned reviewer. Changing .env does not reset existing accounts or refresh inventory.
 
@@ -106,6 +106,6 @@ Stop the application with Ctrl+C. From the root, `docker compose down` retains d
 
 ## Limits
 
-This build models direct pickup, area search, an in-app inbox and verified handover reporting. It excludes dispatch, drivers, location tracking, maps, chat, external notifications, uploads, photos, payment, estimates of meals or emissions, AI, public dashboards, generic administration, profile changes, password recovery and refresh tokens. Throttles are per instance. Quantities use three decimal places, and the database stores UTC instants to microsecond precision. This local demo makes no production-readiness, food certification, consumption or social-impact claim.
+This build models direct pickup, area search, an in-app inbox and verified handover reporting. It excludes dispatch, drivers, location tracking, maps, chat, external notifications, uploads, photos, payment, estimates of meals or emissions, AI, public dashboards, generic administration, profile changes and password recovery. Persistent authentication uses bounded, rotating, server-side refresh sessions. Throttles are per instance. Quantities use three decimal places, and the database stores UTC instants to microsecond precision. This local demo makes no production-readiness, food certification, consumption or social-impact claim.
 
 Donors provide food information. Recipients must inspect food at pickup.

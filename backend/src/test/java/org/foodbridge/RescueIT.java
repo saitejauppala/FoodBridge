@@ -39,7 +39,8 @@ class RescueIT extends ApiTestBase {
     @Test
     void competeReplayReconcileAndReport()throws Exception {
         members();
-        String second=signup("RECIPIENT",true).token();
+        var secondUser=signup("RECIPIENT",true);
+        String second=secondUser.token();
         long id=publish("KG",10,900);
         String path=LOT+"/"+id;
         String url=path+"/reservations";
@@ -57,7 +58,8 @@ class RescueIT extends ApiTestBase {
         var normalized=request.deepCopy().put("quantity",new BigDecimal("7.000"))
             .put("proposedAt",clock.instant().plusSeconds(60).atOffset(ZoneOffset.ofHoursMinutes(5,30))
                 .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-        Callable<Result> replay=()->request("POST",url,winner,normalized,key);
+        String replayToken=winner;
+        Callable<Result> replay=()->request("POST",url,replayToken,normalized,key);
         for(var retry:race(replay,replay)) {
             assertEquals(201,retry.status());
             assertEquals(booking,retry.body());
@@ -114,6 +116,10 @@ class RescueIT extends ApiTestBase {
         assertEquals(1,row.get("disputedPickups").asInt());
         assertEquals(7,row.get("disputedQty").asInt());
         clock.advance(780);
+        // Renew credentials while preserving every inventory, scope and dispute assertion.
+        donor=login(donorEmail);
+        winner=login(index==0 ? recipientEmail : secondUser.email());
+        other=login(index==0 ? secondUser.email() : recipientEmail);
         var before=get(200,REPORT+RANGE,donor);
         assertEquals(3,before.at("/rows/0/expiredQty").asInt());
         jobs.expire();jobs.expire();
