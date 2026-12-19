@@ -265,8 +265,8 @@ async function race(d, r, w, name) {
 async function swagger() {
   const p = await browser.newPage();
   await p.goto("http://127.0.0.1:8080/swagger-ui/index.html");
-  await p.locator(".opblock").nth(31).waitFor();
-  assert.equal(await p.locator(".opblock").count(), 32);
+  await p.locator(".opblock").nth(36).waitFor();
+  assert.equal(await p.locator(".opblock").count(), 37);
   const me = p.locator("#operations-Access-getMe");
   await me.locator(".opblock-summary").click();
   await me.getByText("Try it out").click();
@@ -276,15 +276,21 @@ async function swagger() {
   );
   await me.getByText("Execute", { exact: true }).click();
   assert.equal((await response).status(), 401);
-  console.log("PASS Swagger 32 operations and /api/me");
+  console.log("PASS Swagger 37 operations and /api/me");
   await p.close();
 }
 await run(async () => {
   await swagger();
   await access();
-  const d = await page(),
+  const dContext = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    }),
+    d = await dContext.newPage(),
     r = await page(390),
     w = await page(320);
+  d.setDefaultTimeout(9000);
+  await d.goto(url + "/login");
+  await field(d, "password").waitFor();
   await w.clock.install();
   await Promise.all([login(d, "donor"), login(r, "north"), login(w, "west")]);
   const loaf = "Multigrain rolls" + batch;
@@ -380,9 +386,30 @@ await run(async () => {
       assert.equal(row[key], "");
   }
   await d.reload();
+  await d.locator("table").first().waitFor();
+  assert.equal(new URL(d.url()).pathname, "/reports");
+  const stored = await d.evaluate(() =>
+    localStorage.getItem("foodbridge.session.v1"),
+  );
+  assert.ok(stored && !stored.includes(env.DEMO_PASSWORD));
+  const secondTab = await dContext.newPage();
+  await secondTab.goto(url + "/donor");
+  await secondTab.locator("header").waitFor();
+  assert.equal(new URL(secondTab.url()).pathname, "/donor");
+  await click(secondTab, "Sign out");
+  await field(secondTab, "password").waitFor();
+  await field(d, "password").waitFor();
+  assert.equal(
+    await d.evaluate(() => localStorage.getItem("foodbridge.session.v1")),
+    null,
+  );
+  await d.goBack();
   await field(d, "password").waitFor();
   assert.equal(await d.locator("table").count(), 0);
+  await dContext.close();
   await w.clock.fastForward(31 * 60000);
   await see(w, /session expired/);
-  console.log("PASS inbox, CSV failure and retry, reload, expiry");
+  console.log(
+    "PASS inbox, CSV failure and retry, reload persistence, new-tab restore, cross-tab logout, expiry",
+  );
 });
